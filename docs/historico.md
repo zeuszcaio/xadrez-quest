@@ -112,19 +112,33 @@ Depois do teste, um cenário com esse deslocamento entrou na bateria.
 Do lance até a confirmação: de 3,3 s para 2,4 s. Com leitura lenta (940 ms), ainda há erros quando
 há roque grande com a mão na frente.
 
-## Versão nova (em andamento)
+## Versão nova (na `main`, ainda não publicada)
 
-Pedidos das 16:17, para sair em `/treinador-teste/` sem mexer em `/treinador/`:
+Pedidos das 16:17, para sair em `/treinador-teste/` sem mexer em `/treinador/`.
 
-1. Dica só para o lado escolhido, com o motor parado na vez do adversário.
-2. Um bipe para lance confirmado e outro para sequência perdida, com opção de desligar.
-3. Investigar por que o motor parece fraco e mostrar FEN e profundidade no painel.
-4. Usar a mão como prioridade na leitura das casas, só se a medição melhorar.
+**Já na `main`** ([PR 21](https://github.com/zeuszcaio/xadrez-quest/pull/21), com o
+[18](https://github.com/zeuszcaio/xadrez-quest/pull/18)):
 
-<!-- VERSAO-NOVA: preencher com o que for publicado (o que entrou, o que ficou de fora, causa do motor,
-medições com e sem a mão, e onde cada coisa foi medida). -->
+- Dica só para o lado escolhido, com o motor parado na vez do adversário.
+- Bipes diferentes para lance confirmado e sequência perdida, com opção de desligar.
+- FEN no painel, tempo e profundidade do motor no relatório.
+- Cálculo do motor de 0,8 s para 1,5 s.
 
-**O que foi publicado:** a preencher.
+**Por que o motor parecia fraco:** não foi achado defeito. Ele roda sem limite de nível, o FEN leva
+vez, roque e en passant, e dica de posição antiga é descartada. A causa provável, **não
+confirmada**, é a posição do app diferente da do tabuleiro (um lance lido errado ou a vez trocada).
+A profundidade no óculos ainda não foi medida.
+
+**Ainda fora:** a mão como prioridade na leitura das casas
+([PR 19](https://github.com/zeuszcaio/xadrez-quest/pull/19)), que depende da detecção da mão pela
+imagem ([PR 22](https://github.com/zeuszcaio/xadrez-quest/pull/22)). Até aqui só foi medida com um
+sinal de mão simulado.
+
+**Simulado, nada no óculos:** 96 testes passam; 56 de 56 lances com a câmera parada e 51 de 56 com
+ela mudando, sem lance errado; profundidade de 20 a 23 com 1,5 s no computador. Com respostas rápidas,
+a 150 ms por leitura não sobra erro; a 940 ms ainda há lances perdidos.
+
+<!-- VERSAO-NOVA: ao publicar, trocar o título, dizer o horário e se a mão entrou. -->
 
 ## Bateria de lances simulados
 
