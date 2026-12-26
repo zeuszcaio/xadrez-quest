@@ -40,3 +40,5 @@ export function fromPlacement(placement) {
 // Roque e en passant não aparecem na imagem; o padrão é "-".
 export const toFen = (board, turn, castling = '-', enPassant = null) =>
   `${toPlacement(board)} ${turn} ${castling} ${enPassant ?? '-'} 0 1`;
+
+export const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';

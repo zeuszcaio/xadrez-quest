@@ -78,6 +78,11 @@ export function gameOver(fen) {
   return null;
 }
 
+/** Casas para onde a peça em `square` pode ir. */
+export function destinations(fen, square) {
+  return new Chess(fen).moves({ square, verbose: true }).map((move) => move.to);
+}
+
 /** Valida o lance do motor e devolve os dados dele, ou null se for ilegal. */
 export function describeUci(fen, uci) {
   const chess = new Chess(fen);
