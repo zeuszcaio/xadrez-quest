@@ -15,6 +15,12 @@ export function illegalReason(fen) {
   for (const [pawn, side] of [['P', 'brancos'], ['p', 'pretos']]) {
     if (count(pawn) > 8) return `Há mais de 8 peões ${side}.`;
   }
+  // Peça além das iniciais só existe por promoção, e o Stockfish trava com mais que isso.
+  for (const [own, side] of [['PQRBN', 'brancas'], ['pqrbn', 'pretas']]) {
+    const [pawn, ...officers] = own;
+    const extra = officers.reduce((sum, piece, i) => sum + Math.max(0, count(piece) - [1, 2, 2, 2][i]), 0);
+    if (extra > 8 - count(pawn)) return `Há peças ${side} demais para uma partida.`;
+  }
   const valid = validateFen(fen);
   if (!valid.ok) return 'Posição inválida.';
   // Quem acabou de jogar não pode ter deixado o próprio rei em xeque.
@@ -45,14 +51,14 @@ export function validEnPassant(board, turn, square) {
 }
 
 /**
- * Procura o lance legal que leva de `previous` ao tabuleiro `board`. Testa primeiro a vez
- * conhecida, depois a outra. Para reconhecer, aceita qualquer roque que as peças permitam.
+ * Procura o lance legal que leva de `previous` ao tabuleiro `board`. Sem `colors`, testa
+ * primeiro a vez conhecida, depois a outra. Para reconhecer, aceita qualquer roque que as peças permitam.
  * @returns {{turn: "w"|"b", enPassant: string|null}|null} estado depois do lance
  */
-export function findMove(previous, board) {
+export function findMove(previous, board, colors) {
   const placement = toPlacement(board);
   const first = previous.turn ?? 'w';
-  for (const color of [first, first === 'w' ? 'b' : 'w']) {
+  for (const color of colors ?? [first, first === 'w' ? 'b' : 'w']) {
     const enPassant = validEnPassant(previous.board, color, previous.enPassant);
     const fen = toFen(previous.board, color, validCastling(previous.board, 'KQkq'), enPassant);
     if (illegalReason(fen)) continue;

@@ -26,7 +26,11 @@ export class Tracker {
     this.turn = null;             // "w" | "b" | null (desconhecida)
     this.castling = '-';
     this.enPassant = null;
-    this.base = null;             // último tabuleiro confirmado com a vez conhecida
+    this.history = [];            // posições confirmadas com a vez conhecida, a última é a base
+  }
+
+  get base() {
+    return this.history.at(-1) ?? null;
   }
 
   /** @param {import('./types.js').BoardReading} reading */
@@ -51,13 +55,31 @@ export class Tracker {
     const seen = unsure.has(i) || this.readings.length < this.options.minReadings
       ? new Set(this.readings.map((r) => r.squares[i].piece))
       : new Set([board[i]]);
+    const old = this.corrections.has(i) ? new Set([this.corrections.get(i).piece]) : seen;
     this.corrections.set(i, { piece, seen });
+    this.#rewrite(i, old, piece);
     this.enPassant = null;
   }
 
   clearPiece(square) {
-    this.corrections.delete(squareIndex(square));
+    const i = squareIndex(square);
+    const correction = this.corrections.get(i);
+    if (!correction) return;
+    this.corrections.delete(i);
+    this.#rewrite(i, new Set([correction.piece]), this.#vote().board[i]);
     this.enPassant = null;
+  }
+
+  // Corrigir uma leitura não é um lance: o mesmo erro sai das posições já guardadas.
+  // Se, corrigido, o tabuleiro completa um lance, era o lance que estava mal lido.
+  #rewrite(i, old, piece) {
+    if (this.base && this.confirmed) {
+      const board = [...this.confirmed];
+      board[i] = piece;
+      if (findMove(this.base, board)) return;
+    }
+    for (const entry of this.history) if (old.has(entry.board[i])) entry.board[i] = piece;
+    if (this.confirmed && old.has(this.confirmed[i])) this.confirmed[i] = piece;
   }
 
   /** @param {"w"|"b"} turn */
@@ -65,7 +87,10 @@ export class Tracker {
     if (turn !== 'w' && turn !== 'b') return;
     if (turn !== this.turn) this.enPassant = null;
     this.turn = turn;
-    this.base = this.confirmed && this.#snapshot(this.confirmed);
+    // Antes da primeira posição confirmada não há o que guardar; #follow guarda depois.
+    if (!this.confirmed) return;
+    if (this.base && same(this.base.board, this.confirmed)) this.history.pop();
+    this.#remember(this.confirmed);
   }
 
   setCastling(castling) {
@@ -137,27 +162,43 @@ export class Tracker {
     return { board: [...board], turn: this.turn, castling: this.castling, enPassant: this.enPassant };
   }
 
-  // Quando o tabuleiro muda, procura o lance legal que explica a mudança a partir da
-  // última posição com a vez conhecida. Isso cobre os passos intermediários (peça na
-  // mão, capturada já retirada): a vez some neles e volta quando o lance se completa.
+  #remember(board) {
+    this.history.push(this.#snapshot(board));
+    if (this.history.length > 200) this.history.shift();
+  }
+
+  // Quando o tabuleiro muda, procura o que explica a mudança a partir da última posição
+  // com a vez conhecida: o lance seguinte, a volta a uma posição anterior (lance
+  // desfeito) ou um lance do outro lado. Passos intermediários (peça na mão, capturada
+  // já retirada) deixam a vez desconhecida até o lance se completar.
   #follow(board) {
-    if (this.confirmed && same(this.confirmed, board)) return;
-    if (this.base && same(this.base.board, board)) {
-      ({ turn: this.turn, castling: this.castling, enPassant: this.enPassant } = this.base);
+    if (!this.confirmed) {
+      if (this.turn && !this.base) this.#remember(board);
       return;
     }
-    const previous = this.base ?? (this.confirmed && this.#snapshot(this.confirmed));
-    if (!previous) return;
-    const move = findMove(previous, board);
+    if (same(this.confirmed, board)) return;
+    const previous = this.base ?? this.#snapshot(this.confirmed);
+    let move = this.base && findMove(previous, board, [previous.turn]);
+    if (!move) {
+      const at = this.history.findLastIndex((entry) => same(entry.board, board));
+      if (at >= 0) {
+        this.history.length = at + 1;
+        ({ turn: this.turn, castling: this.castling, enPassant: this.enPassant } = this.base);
+        return;
+      }
+      move = findMove(previous, board);
+    }
     if (!move) {
       this.turn = null;
       this.enPassant = null;
       return;
     }
+    // A vez era desconhecida: o lance revela também a da posição anterior.
+    if (!this.base) this.history.push({ ...previous, turn: move.turn === 'w' ? 'b' : 'w' });
     this.turn = move.turn;
     this.castling = validCastling(board, previous.castling);
     this.enPassant = move.enPassant;
-    this.base = this.#snapshot(board);
+    this.#remember(board);
   }
 
   // Casas em que alguma leitura da janela discorda de `board`.

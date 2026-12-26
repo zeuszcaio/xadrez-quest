@@ -19,6 +19,8 @@ chess.select(uv.x * PANEL_WIDTH, (1 - uv.y) * PANEL_HEIGHT); // raio do controle
 - A vez começa desconhecida e sem ela não há dica. Depois de um lance legal ela passa sozinha.
   Durante um lance em etapas (peça na mão, capturada já retirada) ela some e volta quando o lance fecha.
   Enquanto desconhecida, `Position.turn` é `null` e o FEN traz `w` só para ser um FEN válido.
+- Voltar a uma posição anterior (lance desfeito) devolve a vez que ela tinha.
+- Se o Stockfish parar ou não responder, o worker é trocado no pedido seguinte.
 - Roque e en passant começam em `-` e chegam por comando; depois o módulo os mantém.
 - A correção manual cai quando a leitura confirmada da casa muda. Cai também quando a peça corrigida,
   que o modelo lia como vazio, aparece em outra casa.

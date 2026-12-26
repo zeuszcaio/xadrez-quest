@@ -185,7 +185,7 @@ function fakeWorker() {
 
 test('pedido novo interrompe o anterior', async () => {
   const worker = fakeWorker();
-  const engine = new Engine(worker);
+  const engine = new Engine(() => worker);
   const first = engine.analyze(`${START} w - - 0 1`);
   await new Promise((r) => setTimeout(r, 5));
   const second = engine.analyze(`${E4} b - - 0 1`);
@@ -201,7 +201,7 @@ test('pedido novo interrompe o anterior', async () => {
 test('mensagens: ClearHint vem antes, e resultado atrasado não é enviado', async () => {
   const worker = fakeWorker();
   const sent = [];
-  const chess = createChess({ engine: new Engine(worker), onMessage: (m) => sent.push(m) });
+  const chess = createChess({ engine: new Engine(() => worker), onMessage: (m) => sent.push(m) });
   const feed = feeder({ push: (r) => chess.handle(r) });
   feed(START);
   assert.ok(!worker.sent.some((l) => l.startsWith('go')), 'sem vez não calcula');
@@ -221,6 +221,84 @@ test('mensagens: ClearHint vem antes, e resultado atrasado não é enviado', asy
   assert.deepEqual(ids, [...ids].sort((a, b) => a - b));
 });
 
+const LIFT = 'rnbqkbnr/pppppppp/8/8/8/8/PPPP1PPP/RNBQKBNR';
+const NF3 = 'rnbqkbnr/pppppppp/8/8/8/5N2/PPPPPPPP/RNBQKB1R';
+
+test('peças demais para uma partida não chegam ao Stockfish', () => {
+  assert.match(illegalReason('rnbqkbnr/pppppppp/8/8/8/4N3/PPPPPPPP/RNBQKBNR w - - 0 1'), /demais/);
+  assert.match(illegalReason('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKNNR w - - 0 1'), /demais/);
+  assert.equal(illegalReason('4k3/8/8/8/8/8/PPPPPPP1/QQ2K3 w - - 0 1'), null); // um peão promovido
+});
+
+test('vez escolhida antes da primeira confirmação volta depois do lance em etapas', () => {
+  const tracker = new Tracker();
+  const feed = feeder(tracker);
+  tracker.setTurn('w');
+  feed(START);
+  feed(LIFT);
+  assert.equal(tracker.state().turn, null);
+  feed(E4);
+  assert.equal(tracker.state().turn, 'b');
+});
+
+test('corrigir uma peça não é um lance: a vez fica', () => {
+  const tracker = new Tracker();
+  const feed = feeder(tracker);
+  const misread = { override: { g1: ['B', 0.95] } };
+  feed(START, 12, misread);
+  tracker.setTurn('w');
+  tracker.setPiece('g1', 'N');
+  assert.equal(tracker.state().turn, 'w');
+  feed(LIFT, 12, misread);
+  feed(E4, 12, misread);
+  assert.equal(tracker.state().turn, 'b');
+  tracker.clearPiece('g1');
+  assert.equal(tracker.state().turn, 'b');
+});
+
+test('corrigir a casa de chegada de um lance mal lido completa o lance', () => {
+  const tracker = new Tracker();
+  const feed = feeder(tracker);
+  feed(START);
+  tracker.setTurn('w');
+  feed(E4, 12, { override: { e4: ['B', 0.9] } });
+  assert.equal(tracker.state().turn, null);
+  tracker.setPiece('e4', 'P');
+  assert.equal(tracker.state().turn, 'b');
+});
+
+test('lance desfeito devolve a vez; repetir a posição jogando continua certo', () => {
+  const tracker = new Tracker();
+  const feed = feeder(tracker);
+  feed(START);
+  tracker.setTurn('w');
+  feed(NF3);
+  feed(START);
+  assert.equal(tracker.state().turn, 'w');
+  for (const [placement, turn] of [[NF3, 'b'],
+    ['rnbqkb1r/pppppppp/5n2/8/8/5N2/PPPPPPPP/RNBQKB1R', 'w'],
+    ['rnbqkb1r/pppppppp/5n2/8/8/8/PPPPPPPP/RNBQKBNR', 'b'], [START, 'w']]) {
+    feed(placement);
+    assert.equal(tracker.state().turn, turn, placement);
+  }
+});
+
+test('worker que quebra ou emudece é trocado no pedido seguinte', async () => {
+  const workers = [];
+  const engine = new Engine(() => { workers.push(fakeWorker()); return workers.at(-1); }, { graceMs: 30 });
+  const fen = `${START} w - - 0 1`;
+  const crashed = engine.analyze(fen, { movetime: 5000 });
+  await new Promise((r) => setTimeout(r, 5));
+  workers[0].onerror({ message: 'abortou' });
+  await assert.rejects(crashed, /abortou/);
+  await assert.rejects(engine.analyze(fen, { movetime: 1 }), /não respondeu/);
+  const third = engine.analyze(fen, { movetime: 5000 });
+  await new Promise((r) => setTimeout(r, 5));
+  workers[2].say('bestmove e2e4');
+  assert.equal((await third).san, 'e4');
+  assert.equal(workers.length, 3);
+});
+
 // O Stockfish de verdade, o mesmo arquivo que vai para o óculos, como processo do Node.
 function nodeStockfish() {
   const child = spawn(process.execPath, [fileURLToPath(ENGINE_URL)]);
@@ -236,7 +314,7 @@ test('com o Stockfish real: acha o mate e entrega MoveHint', { timeout: 30000 },
   let got;
   const done = new Promise((resolve) => { got = resolve; });
   const onMessage = (m) => m.type === 'moveHint' && got(m);
-  const chess = createChess({ engine: new Engine(nodeStockfish()), movetime: 500, onMessage });
+  const chess = createChess({ engine: new Engine(nodeStockfish), movetime: 500, onMessage });
   const feed = feeder({ push: (r) => chess.handle(r) });
   feed('r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR');
   chess.handle({ type: 'command', t: 1, name: 'setTurn', turn: 'w' });
