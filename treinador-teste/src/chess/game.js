@@ -1,7 +1,7 @@
 // Modo partida: parte de uma posição conhecida e deduz cada lance comparando só as cores lidas
 // (vazia, branca, preta) com as que cada lance legal deixaria. O tipo da peça vem do histórico.
 import { Chess } from './vendor/chess.js/chess.js';
-import { START_FEN, fromPlacement, isWhite, squareIndex, squareName } from './board.js';
+import { START_FEN, fromPlacement, isWhite, squareIndex, squareName, toPlacement } from './board.js';
 import { illegalReason, validCastling } from './rules.js';
 
 const DEFAULTS = {
@@ -12,6 +12,9 @@ const DEFAULTS = {
   maxGapMs: 3000,   // pausa maior que isto descarta as leituras antigas
   maxUnsure: 4,     // mais casas em dúvida que isto (mão no tabuleiro): não conclui nada
   lostMs: 2500,     // diferença parada por este tempo: oferece opções ao usuário
+  quickReadings: 3, // leituras iguais, das 4 últimas, que bastam quando um único lance as explica...
+  quickMs: 300,     // ...e que cubram pelo menos este tempo
+  seqMs: 900,       // tabuleiro parado por este tempo antes de procurar 2 ou 3 lances
 };
 
 const SAVE_VERSION = 1;
@@ -38,6 +41,9 @@ export class GameTracker {
     this.readings = [];
     this.lastT = 0;
     this.synced = false;        // o tabuleiro já foi visto conferindo com a partida?
+    this.recent = [];           // últimas leituras, com o tempo de cada
+    this.run = null;            // o retrato delas e desde quando ele está igual
+    this.seen = new Set();      // tabuleiros parados vistos desde o último lance
     this.#settled();
     return null;
   }
@@ -69,6 +75,7 @@ export class GameTracker {
           else if ('turn' in c) next.setTurn(c.turn);
           else if ('castling' in c) next.setCastling(c.castling);
           else if ('enPassant' in c) next.setEnPassant(c.enPassant);
+          else if ('fen' in c && next.#replace(c.fen, { fen: c.fen })) throw new Error('posição salva inválida');
         }
       };
       for (const [ply, uci] of saved.moves.entries()) {
@@ -97,11 +104,15 @@ export class GameTracker {
       if (reading.t <= this.lastT) return false;
       if (reading.t - this.lastT > this.options.maxGapMs) {
         this.readings = [];
+        this.recent = [];
+        this.run = null;
         this.since = null;
       }
     }
     this.lastT = reading.t;
     this.readings.push(squares);
+    this.recent.push({ squares, t: reading.t });
+    this.#track();
     if (this.readings.length > this.options.window) this.readings.shift();
     this.#evaluate();
     return true;
@@ -130,9 +141,50 @@ export class GameTracker {
     return true;
   }
 
-  /** Aceita a proposta de dois lances. */
-  playProposal() {
-    for (const uci of this.proposal ?? []) this.playMove(uci);
+  /** Aplica a opção `index` de `choices` (um lance, ou uma sequência deles). */
+  chooseOption(index) {
+    const ucis = this.choices[index]?.ucis;
+    if (!ucis) return false;
+    const before = this.stack.length;
+    for (const uci of ucis) this.playMove(uci);
+    return this.stack.length > before;
+  }
+
+  /**
+   * Desiste de reconstituir os lances e adota o que a câmera vê. O tipo de cada peça é o da que sumiu
+   * da mesma cor; a súmula anterior fica. Devolve o motivo, se não der.
+   */
+  continueFromBoard() {
+    const { colors, unsure, covered } = this.#vote();
+    if (this.readings.length < this.options.minReadings || unsure.size || covered.size) {
+      return 'Deixe o tabuleiro inteiro à vista, sem a mão na frente.';
+    }
+    const [placement, turn, castling] = this.fen.split(' ');
+    const before = fromPlacement(placement);
+    const board = before.map((piece, i) => (colorOf(piece) === colors[i] ? piece : null));
+    const gone = before.map((piece, i) => ({ piece, i })).filter(({ piece, i }) => piece && board[i] !== piece);
+    const arrived = colors.map((color, i) => ({ color, i })).filter(({ color, i }) => color && !board[i]);
+    // Rei primeiro, para ele nunca ficar de fora; depois a peça mais próxima.
+    gone.sort((a, b) => Number(b.piece.toLowerCase() === 'k') - Number(a.piece.toLowerCase() === 'k'));
+    for (const { piece, i } of gone) {
+      const near = arrived.filter((a) => a.color === colorOf(piece) && !board[a.i])
+        .sort((a, b) => distance(a.i, i) - distance(b.i, i))[0];
+      if (near) board[near.i] = piece;
+    }
+    for (const { color, i } of arrived) board[i] ??= color === 'w' ? 'P' : 'p';
+    // Só uma cor mudou: a vez é da outra. Senão fica como está, e o painel pede para conferir.
+    const moved = new Set(arrived.map((a) => a.color));
+    const next = moved.size === 1 ? (moved.has('w') ? 'b' : 'w') : turn;
+    const fen = (side) => `${toPlacement(board)} ${side} ${validCastling(board, castling)} - 0 1`;
+    const other = next === 'w' ? 'b' : 'w';
+    const chosen = sanitize(fen(next)).fen ? fen(next) : fen(other);
+    const reason = this.#replace(chosen, { fen: chosen });
+    if (reason) return reason;
+    this.tolerated.clear();
+    this.excluded.clear();
+    this.seen.clear();
+    this.synced = true;
+    return null;
   }
 
   undoMove() {
@@ -220,6 +272,7 @@ export class GameTracker {
       history: this.history,
       board,
       problem: reason ? 'uncertain' : null,
+      lost: Boolean(reason) && this.lost,
       reason,
     };
   }
@@ -237,6 +290,7 @@ export class GameTracker {
   // Deixa só as `length` primeiras posições, e as correções que ainda valem nelas.
   #cut(length) {
     this.stack.length = length;
+    this.seen.clear();
     this.corrections = this.corrections.filter((c) => c.ply < length);
   }
 
@@ -244,7 +298,7 @@ export class GameTracker {
     this.differing = [];
     this.problem = null;
     this.choices = [];
-    this.proposal = null;
+    this.lost = false;
     this.since = null;
   }
 
@@ -253,6 +307,7 @@ export class GameTracker {
     for (const i of changedSquares(move)) this.tolerated.delete(i);
     this.excluded.clear();
     this.synced = true;
+    this.seen.clear();
     this.#settled();
   }
 
@@ -275,7 +330,8 @@ export class GameTracker {
         votes.set(color, v);
         total += p;
       }
-      if (!votes.size) {
+      // Coberta agora: o que se viu antes pode já não valer.
+      if (!votes.size || this.readings.at(-1)[i].p === 0) {
         covered.add(i);
         colors[i] = this.tolerated.has(i) ? this.tolerated.get(i) : expected[i];
         continue;
@@ -287,9 +343,106 @@ export class GameTracker {
     return { colors, unsure, covered };
   }
 
+  // Retrato das últimas leituras (cor vista em `quickReadings` das `quickReadings + 1`; senão
+  // indefinida) e há quanto tempo ele está igual.
+  #track() {
+    const { quickReadings: need, minP, window } = this.options;
+    const recent = this.recent.slice(-(need + 1));
+    const covered = new Set();
+    const colors = Array.from({ length: 64 }, (_, i) => {
+      if (this.recent.at(-1).squares[i].p === 0) {
+        covered.add(i);
+        return undefined;
+      }
+      for (const { squares } of recent) {
+        const { color } = squares[i];
+        if (recent.filter((r) => r.squares[i].color === color && r.squares[i].p >= minP).length >= need) return color;
+      }
+      return undefined;
+    });
+    const key = colors.map((c) => String(c)).join();
+    if (this.run?.key === key) this.run.count++;
+    else this.run = { key, colors, covered, count: 1, since: this.lastT };
+    if (this.recent.length > window) this.recent.shift();
+    // Um tabuleiro inteiro visto parado conta como testemunha das posições do meio.
+    if (recent.length >= need && !colors.includes(undefined)) {
+      this.seen.add(colors.join());
+      if (this.seen.size > 40) this.seen.delete(this.seen.values().next().value);
+    }
+  }
+
+  // Quantas casas de um lance a leitura contradiz.
+  #compare(view, before, move) {
+    const { colors, unsure, covered } = view;
+    const from = colorsOf(before);
+    const to = colorsOf(move.after);
+    let wrong = 0;
+    let missing = 0;
+    let right = 0;
+    let hidden = 0;
+    for (let i = 0; i < 64; i++) {
+      if (from[i] !== to[i]) {
+        if (covered.has(i)) hidden++;
+        else if (unsure.has(i)) missing++;
+        else if (colors[i] === to[i]) right++;
+        else wrong++;
+      } else if (!unsure.has(i) && !covered.has(i) && colors[i] !== to[i] && colors[i] !== this.tolerated.get(i)) {
+        return null;
+      }
+    }
+    return { wrong, missing: missing + hidden, hidden, right };
+  }
+
+  // O único lance que a leitura mostra por inteiro. Um rival que só as casas cobertas
+  // distinguem deixa a resposta em aberto.
+  #single(view, before, skip) {
+    const compared = legalMoves(before).filter((m) => !skip(uciOf(m)))
+      .map((move) => ({ move, c: this.#compare(view, before, move) }));
+    const exact = compared.filter(({ c }) => strict(c));
+    const rival = compared.some(({ c }) => c && !c.wrong && c.right && c.hidden && c.hidden === c.missing);
+    return { compared, exact, move: exact.length === 1 && !rival ? exact[0].move : null };
+  }
+
+  // Caminho rápido: poucas leituras iguais bastam quando não há dúvida de qual lance foi.
+  // É o que pega o lance antes de o adversário responder.
+  #quick() {
+    const { run, options, recent } = this;
+    const need = options.quickReadings;
+    if (!this.synced || this.excluded.size || recent.length < need
+      || this.lastT - recent.at(-need).t < options.quickMs) return false;
+    const expected = colorsOf(this.fen);
+    if (!run.colors.some((c, i) => c !== undefined && c !== expected[i] && c !== this.tolerated.get(i))) return false;
+    const unsure = new Set();
+    const colors = run.colors.map((color, i) => {
+      if (color !== undefined) return color;
+      if (!run.covered.has(i)) unsure.add(i);
+      return expected[i];
+    });
+    if (unsure.size + run.covered.size > options.maxUnsure) return false;
+    const view = { colors, unsure, covered: run.covered };
+    const { exact, move } = this.#single(view, this.fen, () => false);
+    // Daqui em diante, só as leituras que já mostram o lance contam (senão as antigas o desfariam).
+    const keep = () => { this.readings = recent.slice(-need).map((r) => r.squares); };
+    if (move) {
+      keep();
+      this.#apply(move);
+      return true;
+    }
+    const last = this.stack.at(-1);
+    if (exact.length || this.stack.length < 2 || last.edited || (this.resumed && !this.synced)) return false;
+    const fix = this.#single(view, this.stack.at(-2).fen, (uci) => uci === last.uci).move;
+    if (!fix) return false;
+    keep();
+    this.#cut(this.stack.length - 1);
+    this.#apply(fix);
+    return true;
+  }
+
   #evaluate() {
+    if (this.#quick()) return;
     if (this.readings.length < this.options.minReadings) return;
-    const { colors, unsure, covered } = this.#vote();
+    const view = this.#vote();
+    const { colors, unsure, covered } = view;
     // A primeira conferência precisa ver o tabuleiro, não só presumi-lo.
     if (!this.synced && covered.size > this.options.maxUnsure) return;
     const expected = colorsOf(this.fen);
@@ -309,67 +462,56 @@ export class GameTracker {
     this.differing = differing.length ? differing : [...unsure];
     this.since ??= this.lastT;
     this.choices = [];
-    this.proposal = null;
+    this.lost = false;
     this.problem = this.excluded.size
       ? `Volte as peças: ${this.differing.map(squareName).join(', ')}.` : 'Lance em andamento…';
     if (unsure.size > this.options.maxUnsure) return;
 
-    // Quantas casas de um lance a leitura contradiz; `strict` exige vê-las todas.
-    const compare = (before, move) => {
-      const from = colorsOf(before);
-      const to = colorsOf(move.after);
-      let wrong = 0;
-      let missing = 0;
-      let right = 0;
-      for (let i = 0; i < 64; i++) {
-        if (from[i] !== to[i]) {
-          if (unsure.has(i)) missing++;
-          else if (colors[i] === to[i]) right++;
-          else wrong++;
-        } else if (!unsure.has(i) && colors[i] !== to[i] && colors[i] !== this.tolerated.get(i)) {
-          return null;
-        }
-      }
-      return { wrong, missing, right };
-    };
-    const strict = (c) => c && !c.wrong && !c.missing;
+    const { compared, exact, move } = this.#single(view, this.fen, (uci) => this.excluded.has(uci));
+    if (move) return this.#apply(move);
+    if (!exact.length && this.#amend(view)) return;
+    if (this.excluded.size) return;
 
-    const moves = legalMoves(this.fen).filter((m) => !this.excluded.has(uciOf(m)));
-    const compared = moves.map((move) => ({ move, c: compare(this.fen, move) }));
-    const exact = compared.filter(({ c }) => strict(c));
-    if (exact.length === 1) return this.#apply(exact[0].move);
-    if (!exact.length && this.#amend(compare, strict)) return;
+    const names = this.differing.map(squareName).join(', ');
+    // Nenhum lance único: talvez o adversário já tenha respondido.
+    const settled = this.run && !this.run.covered.size && !this.run.colors.includes(undefined)
+      && this.lastT - this.run.since >= this.options.seqMs;
+    let sequences = [];
+    if (!exact.length && settled && !unsure.size && !covered.size) {
+      sequences = this.#sequences(colors);
+      if (sequences.length === 1) return this.#follow(sequences[0]);
+    }
 
     // Ambíguo ou perdido: depois de um tempo parado, pergunta ao usuário.
-    if (this.excluded.size || this.lastT - this.since < this.options.lostMs) return;
+    if (!sequences.length && this.lastT - this.since < this.options.lostMs) return;
     let near = exact;
     if (!near.length) near = compared.filter(({ c }) => c && c.right && !c.wrong); // só há dúvida
     if (!near.length) near = compared.filter(({ c }) => c && c.right && c.wrong + c.missing <= 1);
-    this.choices = near.map(({ move }) => ({ san: move.san, ucis: [uciOf(move)] }));
-    if (!exact.length && !unsure.size) {
-      const pairs = this.#twoMoves(colors);
-      if (pairs.length === 1) {
-        this.proposal = pairs[0].ucis;
-        this.choices = [pairs[0]];
-      }
+    const singles = near.map(({ move: m }) => ({ san: m.san, ucis: [uciOf(m)] }));
+    if (exact.length || (singles.length && !sequences.length)) {
+      this.choices = singles;
+      this.problem = `Qual foi o lance? Casas diferentes: ${names}.`;
+      return;
     }
-    const names = this.differing.map(squareName).join(', ');
-    this.problem = this.choices.length
-      ? `Qual foi o lance? Casas diferentes: ${names}.`
-      : `Não entendi o lance. Casas diferentes: ${names}.`;
+    this.lost = true;
+    this.choices = sequences.length ? sequences : singles;
+    this.problem = `Perdi a sequência. Casas diferentes: ${names}.`;
   }
 
   // O último lance ainda pode estar sendo ajustado: torre antes do rei no roque,
   // peça arrastada até outra casa, ou lance desfeito no tabuleiro.
-  #amend(compare, strict) {
+  #amend(view) {
     const last = this.stack.at(-1);
     // Depois de retomar, primeiro o tabuleiro precisa conferir; diferença não desfaz lance sozinha.
     if (this.stack.length < 2 || last.edited || this.excluded.size || (this.resumed && !this.synced)) return false;
     const before = this.stack.at(-2).fen;
-    const found = legalMoves(before).filter((m) => uciOf(m) !== last.uci && strict(compare(before, m)));
+    const fix = this.#single(view, before, (uci) => uci === last.uci);
+    // Em dúvida (mais de um, ou um rival escondido) não troca.
+    if (fix.exact.length && !fix.move) return false;
+    const found = fix.move ? [fix.move] : [];
     const undone = colorsOf(before);
     const current = colorsOf(this.fen);
-    const { colors, unsure } = this.#vote();
+    const { colors, unsure } = view;
     // Voltar exige ver as casas do último lance; as outras podem estar em dúvida.
     const back = undone.every((color, i) => (unsure.has(i)
       ? color === current[i]
@@ -381,23 +523,78 @@ export class GameTracker {
     return true;
   }
 
-  #twoMoves(colors) {
-    const key = colors.join();
-    if (this.pairs?.key === key && this.pairs.fen === this.fen) return this.pairs.found;
-    const found = [];
-    const agrees = (fen) => colorsOf(fen).every((color, i) => color === colors[i] || colors[i] === this.tolerated.get(i));
-    for (const first of legalMoves(this.fen)) {
-      for (const second of legalMoves(first.after)) {
-        if (agrees(second.after)) {
-          found.push({ san: `${first.san} ${second.san}`, ucis: [uciOf(first), uciOf(second)] });
-        }
-      }
+  // Sequências de 2 (ou, não havendo, 3) lances que deixam o tabuleiro como lido; também refazendo
+  // o último lance, se ele foi registrado antes de a peça chegar ao destino.
+  #sequences(colors) {
+    const key = `${this.fen} ${colors.join()} ${[...this.tolerated]}`;
+    if (this.found?.key !== key) {
+      const last = this.stack.at(-1);
+      const back = this.stack.length > 1 && !last.edited && !this.resumed ? this.stack.at(-2).fen : null;
+      // Com a mesma quantidade de lances, continuar e refazer o último valem igual.
+      const tries = (depth) => [[this.fen, false], [back, true]].flatMap(([fen, redo]) => (fen
+        ? search(fen, colors, this.tolerated, depth)
+          .filter((f) => !redo || f.ucis[0] !== last.uci)
+          .map((f) => ({ ...f, redo }))
+        : []));
+      let found = tries(2);
+      if (!found.length) found = tries(3);
+      this.found = { key, found };
     }
-    // Promoções diferentes dão as mesmas cores: fica a dama.
-    const unique = found.filter((f) => !f.ucis.some((u) => u.length === 5 && u[4] !== 'q'));
-    this.pairs = { key, fen: this.fen, found: unique };
-    return unique;
+    // As posições do meio, se foram vistas paradas, desempatam.
+    const all = this.found.found;
+    const witnessed = all.filter((f) => f.between.every((b) => this.seen.has(b)));
+    return witnessed.length === 1 ? witnessed : all;
   }
+
+  #follow(sequence) {
+    if (sequence.redo) this.#cut(this.stack.length - 1);
+    for (const uci of sequence.ucis) this.#apply(legalMove(this.fen, uci));
+  }
+}
+
+const strict = (c) => c && !c.wrong && !c.missing;
+const distance = (a, b) => Math.max(Math.abs((a >> 3) - (b >> 3)), Math.abs((a & 7) - (b & 7)));
+
+// Busca em profundidade fixa, com os geradores internos do chess.js (a API pública calcula a
+// notação e o FEN de cada lance, lento demais para 3 lances). Um lance muda no máximo 4 casas.
+function search(fen, colors, tolerated, depth, limit = 10) {
+  const chess = new Chess(fen);
+  const squares = Array.from({ length: 64 }, (_, i) => ((i >> 3) << 4) | (i & 7));
+  const color = (i) => chess._board[squares[i]]?.color ?? null;
+  const wrong = () => {
+    let n = 0;
+    for (let i = 0; i < 64; i++) if (color(i) !== colors[i] && tolerated.get(i) !== colors[i]) n++;
+    return n;
+  };
+  const found = [];
+  const path = [];
+  const between = [];
+  const walk = (left) => {
+    for (const move of chess._moves({ legal: true })) {
+      if (found.length > limit) return;
+      if (move.promotion && move.promotion !== 'q') continue;
+      chess._makeMove(move);
+      path.push(move);
+      const n = wrong();
+      if (left === 1) {
+        if (!n) found.push({ path: path.slice(), between: between.slice() });
+      } else if (n <= 4 * (left - 1)) {
+        between.push(Array.from({ length: 64 }, (_, i) => color(i)).join());
+        walk(left - 1);
+        between.pop();
+      }
+      path.pop();
+      chess._undoMove();
+    }
+  };
+  walk(depth);
+  const name = (sq) => squareName((sq >> 4) * 8 + (sq & 7));
+  return found.map((f) => {
+    const replay = new Chess(fen);
+    const ucis = f.path.map((m) => name(m.from) + name(m.to) + (m.promotion ?? ''));
+    const san = ucis.map((uci) => replay.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).san);
+    return { san: san.join(' '), ucis, between: f.between };
+  });
 }
 
 // Lances legais, com uma entrada só por promoção (a imagem não diz a peça: assume dama).
