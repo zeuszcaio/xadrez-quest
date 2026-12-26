@@ -1,8 +1,18 @@
 // Guarda tudo em cache na primeira abertura, para funcionar em modo avião.
 // Mude VERSION sempre que algum arquivo mudar.
-const VERSION = 'xq-fase1-v5';
+const VERSION = 'xq-fase2-v1';
 const FILES = [
-  './', 'index.html', 'app.js', 'camera.js', 'ar.js', 'markers-worker.js', 'model-worker.js',
+  './', 'index.html', 'fase1.html',
+  'src/ar/app.js', 'src/ar/camera-panel.js',
+  'src/ar/pipeline.js', 'src/ar/vision-stub.js', 'src/ar/xr.js',
+  'src/chess/index.js', 'src/chess/board.js', 'src/chess/engine.js', 
+  'src/chess/panel.js', 'src/chess/pieces.js', 'src/chess/rules.js', 'src/chess/tracker.js',
+  'src/chess/types.js', 'src/chess/vendor/chess.js/chess.js',
+  'src/chess/vendor/stockfish/stockfish-19-lite-single.js',
+  'src/chess/vendor/stockfish/stockfish-19-lite-single.wasm',
+  'src/model/worker.js', 'src/model/frame-slot.js', 'src/model/geometry.js',
+  'src/model/preprocess.js', 'src/model/reading.js', 'src/model/pieces-synthetic.onnx',
+  'app.js', 'camera.js', 'ar.js', 'markers-worker.js', 'model-worker.js',
   'marcadores.html', 'manifest.webmanifest', 'icon.svg',
   'vendor/three.module.js', 'vendor/three.core.js',
   'vendor/aruco/cv.js', 'vendor/aruco/aruco.js',

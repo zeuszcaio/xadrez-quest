@@ -5,57 +5,37 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="icon.svg">
 <link rel="manifest" href="manifest.webmanifest">
-<title>Xadrez Quest · Fase 1: teste da câmera</title>
+<title>Xadrez Quest: treinador</title>
 <style>
   :root { color-scheme: dark; }
-  body { margin: 0 auto; max-width: 900px; padding: 24px; font: 18px/1.5 system-ui, sans-serif; background: #111418; color: #e8eaed; }
-  h1 { font-size: 26px; }
-  h2 { font-size: 20px; margin-top: 32px; }
-  button, select { font: inherit; padding: 12px 18px; border-radius: 10px; border: 1px solid #555c66; background: #232830; color: inherit; margin: 4px 8px 4px 0; }
+  body { margin: 0 auto; max-width: 1300px; padding: 16px; font: 17px/1.5 system-ui, sans-serif; background: #0b0d10; color: #e8eaed; }
+  button, select { font: inherit; padding: 10px 16px; border-radius: 10px; border: 1px solid #555c66; background: #232830; color: inherit; margin: 4px 8px 4px 0; }
   button.primary { background: #2f6feb; border-color: #2f6feb; }
-  button:disabled, select:disabled { opacity: .4; }
-  video { width: 100%; background: #000; border-radius: 10px; }
-  pre, textarea { width: 100%; box-sizing: border-box; background: #000; color: #9fe29f; padding: 12px; border-radius: 10px; font: 14px/1.4 monospace; white-space: pre-wrap; }
-  .aviso { background: #4a3300; padding: 12px 16px; border-radius: 10px; }
-  #fotos a { display: inline-block; margin: 4px; text-align: center; font-size: 14px; color: #8ab4f8; }
-  #fotos img { width: 200px; display: block; border-radius: 8px; }
+  button:disabled { opacity: .4; }
+  #paineis { display: flex; flex-wrap: wrap; gap: 12px; }
+  #paineis canvas { width: calc(50% - 6px); min-width: 320px; flex: 1; height: auto; align-self: flex-start; border-radius: 10px; }
+  video { position: fixed; width: 2px; height: 2px; opacity: .01; }
+  a { color: #8ab4f8; }
 </style>
 </head>
 <body>
-<h1>Fase 1: a câmera enxerga as peças?</h1>
-<p>Monte o tabuleiro numa mesa bem iluminada. Nada é enviado para fora do óculos.</p>
-
-<p id="offline" class="aviso">Preparando o uso sem internet…</p>
 <p>
   <button id="abrir" class="primary">1. Abrir câmera</button>
   <button id="ar" disabled>2. Entrar em AR</button>
-</p>
-<p>
-  <label>Câmera <select id="cameras" disabled></select></label>
-  <label>Resolução pedida
+  <label>Resolução
     <select id="resolucao">
       <option value="1728x1728">1728×1728</option>
       <option value="1280x1280">1280×1280</option>
       <option value="1280x960" selected>1280×960</option>
-      <option value="800x600">800×600</option>
-      <option value="640x480">640×480</option>
     </select>
   </label>
 </p>
-<p id="aviso" class="aviso" hidden></p>
+<div id="paineis">
+  <canvas id="camera" width="1280" height="960"></canvas>
+  <canvas id="xadrez" width="1280" height="960"></canvas>
+</div>
+<p>Uso só para treino. Tudo é processado no óculos. <a href="fase1.html">Teste da câmera (fase 1)</a></p>
 <video id="video" autoplay muted playsinline></video>
-<p><button id="foto" disabled>Tirar foto</button> <button id="modelo" disabled>Testar velocidade do modelo</button></p>
-<p id="estado"></p>
-<p>Marcadores dos cantos (opcional neste teste): <a href="marcadores.html" style="color:#8ab4f8">imprimir a folha</a> e pôr um em cada canto do tabuleiro, por fora.</p>
-
-<h2>Fotos</h2>
-<p>Baixe as que mostram o tabuleiro e mande junto com o relatório. Elas somem se a página for recarregada.</p>
-<div id="fotos"></div>
-
-<h2>Relatório</h2>
-<p><button id="copiar">Copiar relatório</button> <button id="baixar">Baixar relatório</button></p>
-<textarea id="relatorio" rows="18" readonly></textarea>
-
-<script type="module" src="app.js"></script>
+<script type="module" src="src/ar/app.js"></script>
 </body>
 </html>
