@@ -3,9 +3,12 @@ import { Camera } from '../../camera.js';
 import { createChess } from '../chess/index.js';
 import { createCameraPanel } from './camera-panel.js';
 import { createPipeline } from './pipeline.js';
+import { createTracking } from './tracking.js';
 
 const $ = (id) => document.getElementById(id);
 const camera = new Camera($('video'));
+const tracking = createTracking({ onFit: () => session?.board.save() });
+let reseeded = 0; // última vez que a Visão foi reposicionada pela calibração
 
 let chessVersion = 0;
 let cameraVersion = 0;
@@ -50,6 +53,7 @@ const command = (name, data = {}) => ({ type: 'command', t: performance.now(), n
 function lines() {
   if (note) return [note];
   if (!camera.stream) return ['Abra a câmera para começar.'];
+  if (session && (tracking.calibrated || session.board.marking)) return calibratedLines();
   const first = confirmSide ? 'As brancas estão na borda marcada "BRANCAS"? Toque em "Confirmar" ou em "Girar lados".'
     : paused ? 'Leitura pausada: arrume as peças e toque em "Retomar leitura".'
     : !quad ? 'Aponte para o tabuleiro inteiro. Se ele não for achado, toque em "Marcar cantos".'
@@ -66,8 +70,38 @@ function lines() {
   ];
 }
 
-function buttons() {
+// Com o tabuleiro calibrado no AR não há mais lado a perguntar nem cabeça parada a pedir.
+function calibratedLines() {
+  const marking = session?.board.message();
+  if (marking) return [marking];
+  const summary = tracking.summary();
+  const cases = (v) => (v === null ? '-' : `${v.toFixed(2)} casa`);
+  const first = !session.board.tracked ? 'Procurando o lugar do tabuleiro…'
+    : tracking.moved ? 'O tabuleiro parece ter saído do lugar. Toque em "Recalibrar tabuleiro".'
+      : paused ? 'Leitura pausada: arrume as peças e toque em "Retomar leitura".'
+        : position?.options?.length ? 'Não sei qual foi o lance. Escolha no diagrama.'
+          : calibrating ? 'Calibrando as cores: deixe a posição inicial à vista.'
+            : 'Faça um lance.';
+  const { calibration } = tracking;
   return [
+    first,
+    `Alinhamento: parado ${cases(summary.parado)}, em movimento ${cases(summary.movimento)}, ao voltar ${cases(summary.volta)}`,
+    calibration.trusted ? 'Ajuste pronto.' : `Ajustando: olhe o tabuleiro de ângulos diferentes (${calibration.fitted} amostras).`,
+  ];
+}
+
+function buttons() {
+  if (session && (tracking.calibrated || session.board.marking)) {
+    return [
+      { id: 'board', label: session.board.marking ? 'Cancelar' : 'Recalibrar tabuleiro' },
+      { id: 'pause', label: paused ? 'Retomar leitura' : 'Pausar leitura', active: paused },
+      { id: 'report', label: 'Copiar relatório' },
+      { id: 'resolution', label: $('resolucao').value.replace('x', '×') },
+      { id: 'exit', label: 'Sair do AR' },
+    ];
+  }
+  return [
+    ...(session ? [{ id: 'board', label: 'Calibrar tabuleiro', active: true }] : []),
     { id: 'mark', label: cameraPanel.marking ? 'Cancelar' : 'Marcar cantos' },
     ...(confirmSide ? [{ id: 'confirm', label: 'Confirmar', active: true }] : []),
     ...(oriented && !position?.history?.length ? [{ id: 'flip', label: 'Girar lados' }] : []),
@@ -87,11 +121,17 @@ function setWhiteSide(frameId, whiteEdge) {
 // saiu da imagem, o painel mostra o último quadro em que apareceu.
 function panelState() {
   const text = lines();
+  if (tracking.calibrated || session?.board.marking) return { quad, oriented, lines: text };
   if (quad) return { quad, oriented, choosing: confirmSide || !oriented, lines: text };
   if (seen && (confirmSide || !seen.oriented)) {
     return { quad: seen.quad, oriented: seen.oriented || confirmSide, choosing: true, frozen: true, lines: text };
   }
   return { quad, oriented, lines: text };
+}
+
+function showReport() {
+  $('relatorio').hidden = false;
+  $('relatorio').value = tracking.report();
 }
 
 const cameraPanel = createCameraPanel({
@@ -122,6 +162,16 @@ function forgetCorners() {
 
 async function onButton(id) {
   note = '';
+  if (id === 'board') {
+    session.board.toggleMarking();
+    confirmSide = false;
+  }
+  if (id === 'report') {
+    showReport();
+    note = await navigator.clipboard?.writeText($('relatorio').value).then(() => 'Relatório copiado.', () => null)
+      ?? 'Não deu para copiar aqui: o relatório está na página, fora do AR.';
+    setTimeout(() => { note = ''; }, 4000);
+  }
   if (id === 'mark') await cameraPanel.startMarking(lastFrameId);
   if (id === 'pause') paused = !paused;
   if (id === 'confirm') confirmSide = false;
@@ -153,16 +203,25 @@ async function openCamera() {
     if (!passthrough) note = 'Sem câmera traseira: ligue "Câmeras do headset" nas configurações do navegador e recarregue.';
     pipeline ??= createPipeline({
       camera,
-      onCorners(message) {
+      prior: (...frame) => tracking.frame(...frame),
+      onCorners(raw) {
+        const message = tracking.calibrated ? tracking.corners(raw) : raw;
+        // Visão perdida com o ajuste pronto: devolve a ela os cantos previstos.
+        if (tracking.calibration?.trusted && message.source === 'pose' && message.stable
+          && !raw.corners && performance.now() - reseeded > 700) {
+          reseeded = performance.now();
+          pipeline.command(command('setCorners', { frameId: message.frameId, corners: message.corners }));
+        }
         lastFrameId = message.frameId;
         quad = message.corners;
         oriented = message.oriented;
         stable = message.stable;
         if (quad) seen = { quad, oriented, frameId: lastFrameId };
+        return message;
       },
       // O Modelo descobriu o lado pelas cores. No começo pede confirmação; no meio do jogo aplica.
       onWhiteSide({ frameId, whiteEdge }) {
-        if (oriented) return;
+        if (oriented || tracking.calibrated || session?.board.marking) return;
         confirmSide = !position?.history?.length;
         setWhiteSide(frameId, whiteEdge);
       },
@@ -204,12 +263,14 @@ async function enterAR() {
         { canvas: () => cameraPanel.canvas, select: (x, y) => { cameraPanel.select(x, y); redraw(); }, version: () => cameraVersion },
         { canvas: () => chessCanvas, select: (x, y) => chess.select(x, y), version: () => chessVersion },
       ],
+      tracking,
       onFrame() {
         tick();
         redraw(false);
       },
       onEnd() {
         session = null;
+        showReport();
         $('video').play().catch(() => {});
       },
     });

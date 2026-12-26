@@ -7,7 +7,7 @@ const MODEL_URL = new URL('../model/worker.js', import.meta.url);
 const STUCK_MS = 5000;
 const MIN_INTERVAL_MS = 150; // não vale esquentar o óculos com mais quadros que isso
 
-export function createPipeline({ camera, onCorners, onWhiteSide, onReading, onStatus }) {
+export function createPipeline({ camera, prior, onCorners, onWhiteSide, onReading, onStatus }) {
   let frameId = 0;
   let lastSent = 0;
   const status = { model: 'carregando', vision: 'ok', ms: null };
@@ -37,8 +37,8 @@ export function createPipeline({ camera, onCorners, onWhiteSide, onReading, onSt
     const peer = peers[name];
     if (message.type === 'frameDone') peer.since = 0;
     else if (message.type === 'boardCorners') {
-      peers.model.worker.postMessage(message);
-      onCorners(message);
+      // A página pode trocar os cantos pelos da calibração antes de o Modelo recebê-los.
+      peers.model.worker.postMessage(onCorners(message) ?? message);
     } else if (message.type === 'whiteSide') {
       onWhiteSide(message);
     } else if (message.type === 'boardReading') {
@@ -84,6 +84,8 @@ export function createPipeline({ camera, onCorners, onWhiteSide, onReading, onSt
         return;
       }
       frameId++;
+      const expected = prior?.(frameId, now, width, height);
+      if (expected) vision.worker.postMessage(expected);
       (toModel ? [model, vision] : [vision]).forEach((peer) => {
         const image = bitmaps.pop();
         peer.worker.postMessage({ type: 'frame', frameId, t: now, width, height, image }, [image]);
