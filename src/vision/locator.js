@@ -1,9 +1,9 @@
-// Frame -> BoardCorners (interfaces v4.1). Marcadores primeiro; sem eles, acompanha as linhas.
+// Frame -> BoardCorners (interfaces v5). Marcadores primeiro; sem eles, acompanha as linhas.
 import { createMarkerLocator } from './markers.js';
 import { createLineTracker, edgeScore } from './lines.js';
 import { fitH, BOARD_CORNERS } from './homography.js';
 import { findBoard } from './finder.js';
-import { createStability } from './stability.js';
+import { createQuality } from './stability.js';
 import { toGray } from './image.js';
 
 const HISTORY = 90; // quadros cujos cantos ainda podem ser citados por setWhiteSide
@@ -19,19 +19,23 @@ function apart(a, b) {
   return Math.max(...a.map((p, i) => Math.hypot(p[0] - b[i][0], p[1] - b[i][1]))) / side;
 }
 
+const UNSURE = 0.1; // previsão com erro menor que isto (em casas) dá para ler sem ver as linhas
 const LOST = 4;   // quadros sem acompanhar antes de procurar de novo na imagem inteira
 
 export function createBoardLocator(options = {}) {
   const markers = createMarkerLocator(options);
   let tracker = createLineTracker();
   const history = new Map();
-  const stability = createStability();
+  const quality = createQuality();
+  let prior = null, calibratedByPrior = false;
   let pending = null, last = null, oriented = false, turn = null;
 
   function reset() {
     tracker = createLineTracker();
     history.clear();
-    stability.reset();
+    quality.reset();
+    prior = null;
+    calibratedByPrior = false;
     pending = last = turn = null;
     oriented = false;
   }
@@ -52,29 +56,75 @@ export function createBoardLocator(options = {}) {
     return corners;
   }
 
+  const sideOf = (c) => Math.hypot(c[1][0] - c[0][0], c[1][1] - c[0][1]) / 8;
+
+  // Com a posição prevista pela pose da cabeça: procura as linhas só perto dela.
+  function refine(gray, t, predicted, sigmaPx) {
+    const side = sideOf(predicted);
+    const reach = Math.max(0.5, Math.min(3, (3 * sigmaPx) / side)); // casas
+    // Um encaixe longe do previsto pode estar deslocado de casas inteiras: confere as bordas.
+    const accept = (r) => r && apart(r.corners, predicted) <= reach
+      && (apart(r.corners, predicted) < 0.35 || edgeScore(gray, r.h) >= 0.75);
+    const fromPrior = createLineTracker();
+    fromPrior.init(gray, predicted);
+    let found = fromPrior.track(gray);
+    if (accept(found)) { tracker = fromPrior; return found; }
+    // Previsão imprecisa: parte de onde estava no quadro anterior.
+    const wasLost = !tracker.active || tracker.misses >= LOST;
+    found = tracker.track(gray);
+    if (accept(found)) return found;
+    if (wasLost && sigmaPx > 0.3 * side) {
+      const board = findBoard(gray);
+      if (board) {
+        const turns = [0, 2].map((k) => [0, 1, 2, 3].map((i) => board[(i + k) % 4]));
+        const best = apart(turns[0], predicted) < apart(turns[1], predicted) ? turns[0] : turns[1];
+        if (apart(best, predicted) <= reach) {
+          tracker = createLineTracker();
+          tracker.init(gray, best);
+          return { corners: best, confidence: 0.6 };
+        }
+      }
+    }
+    return null;
+  }
+
   return {
     markers,
     /** name: setCorners | setWhiteSide | recalibrate (os outros comandos são de outros módulos). */
     command(cmd) {
       if (cmd.name === 'setCorners') pending = cmd.corners;
-      else if (cmd.name === 'setWhiteSide') {
+      else if (cmd.name === 'setWhiteSide' && !calibratedByPrior) {
         if (history.has(cmd.frameId)) turn = { frameId: cmd.frameId, edge: cmd.whiteEdge };
       } else if (cmd.name === 'recalibrate' && cmd.target !== 'ar') {
         markers.reset();
         reset();
       }
     },
+    /** BoardPrior das interfaces v5: vale para o quadro de mesmo frameId. */
+    setPrior(message) { prior = message; },
     locate(frameId, t, imageData) {
-      const out = (corners, confidence, source) => {
+      const predicted = prior?.frameId === frameId ? prior : null;
+      const out = (corners, confidence, source, residualPx = null) => {
         if (corners) {
           last = corners;
           history.set(frameId, corners);
           if (history.size > HISTORY) history.delete(history.keys().next().value);
         }
-        const stable = stability.update(gray, corners);
-        return { type: 'boardCorners', frameId, t, corners, oriented: !!corners && oriented, stable, confidence, source };
+        const h = corners && fitH(BOARD_CORNERS, corners);
+        let { stable, occluded } = h ? quality.update(gray, h, sideOf(corners)) : { stable: false, occluded: [] };
+        // Só o previsto, sem ver as linhas: lê apenas se a previsão for boa o bastante.
+        if (source === 'pose') stable &&= predicted.sigmaPx <= UNSURE * sideOf(corners);
+        return { type: 'boardCorners', frameId, t, corners, oriented: !!corners && oriented, stable, confidence, source, residualPx, occluded };
       };
       const gray = toGray(imageData);
+      if (predicted) {
+        calibratedByPrior = oriented = true;
+        pending = turn = null;
+        const found = refine(gray, t, predicted.corners, predicted.sigmaPx);
+        if (!found) return out(predicted.corners, 0.2, 'pose');
+        const residual = found.corners.reduce((sum, p, i) => sum + Math.hypot(p[0] - predicted.corners[i][0], p[1] - predicted.corners[i][1]), 0) / 4;
+        return out(found.corners, found.confidence * 0.9, 'lines', residual);
+      }
       if (pending) {
         const corners = pending;
         pending = turn = null;

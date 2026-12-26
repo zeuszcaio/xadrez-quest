@@ -8,6 +8,7 @@ const MAX_WRONG_ON_CALIBRATION = 3;
 const MAX_CHANGED = 8; // dois lances; acima disso há algo na frente
 const MAX_ATTEMPTS = 3; // sem calibração depois disso, segue só com o classificador
 const OWN_WEIGHT = 0.4;
+const MAX_HIDDEN_TO_CALIBRATE = 4;
 
 export function fenColors(fen) {
   return [...fen.split(' ')[0].replaceAll('/', '')].flatMap((ch) => (
@@ -36,17 +37,33 @@ const argmax3 = (p, s) => {
   for (let c = 1; c < 3; c++) if (p[s * 3 + c] > p[s * 3 + best]) best = c;
   return best;
 };
-const differences = (probs, colors) => colors.filter((c, s) => argmax3(probs, s) !== c).length;
+// Casas cobertas (cor -1) não contam como diferença.
+const differences = (probs, colors) => colors.filter((c, s) => c >= 0 && argmax3(probs, s) !== c).length;
+const mask = (colors, hidden) => colors.map((c, s) => (hidden.has(s) ? -1 : c));
 
-export function createColorReader() {
+export const squareIndex = (name) => (8 - Number(name[1])) * 8 + 'abcdefgh'.indexOf(name[0]);
+
+/**
+ * @param {object} [options]
+ * @param {object|null} [options.saved] calibração de antes (mesma partida, página recarregada)
+ * @param {(calibration) => void} [options.save]
+ */
+export function createColorReader({ saved = null, save = () => {} } = {}) {
   let expected = null; // cores da última posição confirmada
-  let calibration = null;
+  let calibration = saved;
+  let hiddenWhileCalibrating = new Set();
   let pending = [];
   let attempts = 0;
-  let ready = false;
-  let stale = false; // posição voltou ao começo: recalibrar quando um quadro bater inteiro
+  let ready = saved !== null;
+  // Calibração antiga (ou posição voltou ao começo): refazer quando um quadro bater inteiro.
+  let stale = ready;
 
-  const restart = () => { pending = []; attempts = 0; };
+  const restart = () => { pending = []; attempts = 0; hiddenWhileCalibrating = new Set(); };
+  const calibrateNow = (colors) => {
+    const next = calibrate(pending, mask(colors, hiddenWhileCalibrating));
+    restart();
+    return next;
+  };
 
   return {
     position(message) {
@@ -59,6 +76,14 @@ export function createColorReader() {
       // mantém a calibração até um quadro bater inteiro com a posição.
       restart();
       stale = ready;
+    },
+
+    /** Calibração guardada que chegou depois de criado o leitor. */
+    restore(previous) {
+      if (calibration || !previous) return;
+      calibration = previous;
+      ready = true;
+      stale = true;
     },
 
     /**
@@ -80,36 +105,47 @@ export function createColorReader() {
     /**
      * @param {Uint8ClampedArray} rgba
      * @param {Float32Array} net probabilidades [64, 3] do classificador
+     * @param {string[]} [occluded] casas cobertas neste quadro
      * @returns {Float32Array|null} null = descartar (calibrando ou tabuleiro coberto)
      */
-    read(rgba, width, height, corners, net) {
+    read(rgba, width, height, corners, net, occluded = []) {
       if (!expected) return null;
+      const hidden = new Set(occluded.map(squareIndex));
+      const known = mask(expected, hidden);
       const samples = samplePixels(rgba, width, height, corners);
-      if (stale && differences(net, expected) === 0) {
+      const collect = () => {
         pending.push(samples);
-        if (pending.length >= CALIBRATION_FRAMES) {
-          calibration = calibrate(pending, expected) ?? calibration;
-          restart();
-          stale = false;
+        hidden.forEach((i) => hiddenWhileCalibrating.add(i));
+        return pending.length >= CALIBRATION_FRAMES;
+      };
+      if (stale && hidden.size <= MAX_HIDDEN_TO_CALIBRATE && differences(net, known) === 0 && collect()) {
+        const next = calibrateNow(expected);
+        if (next) {
+          calibration = next;
+          save(calibration);
         }
+        stale = false;
       }
       if (!ready) {
         // Só entra quadro em que o classificador concorda, no geral, com a posição conhecida.
-        if (differences(net, expected) > MAX_CHANGED) return null;
-        pending.push(samples);
-        if (pending.length < CALIBRATION_FRAMES) return null;
-        const candidate = calibrate(pending, expected);
-        pending = [];
-        attempts++;
-        if (candidate && differences(predictColors(samples, candidate), expected) <= MAX_WRONG_ON_CALIBRATION) {
+        if (hidden.size > MAX_HIDDEN_TO_CALIBRATE || differences(net, known) > MAX_CHANGED) return null;
+        if (!collect()) return null;
+        const tried = attempts + 1;
+        const candidate = calibrateNow(expected);
+        attempts = tried;
+        if (candidate && differences(predictColors(samples, candidate), known) <= MAX_WRONG_ON_CALIBRATION) {
           calibration = candidate;
+          save(calibration);
         }
         ready = calibration !== null || attempts >= MAX_ATTEMPTS;
         if (!ready) return null;
       }
       const own = calibration && predictColors(samples, calibration);
       const probs = own ? net.map((v, i) => v * (1 - OWN_WEIGHT) + own[i] * OWN_WEIGHT) : Float32Array.from(net);
-      return differences(probs, expected) > MAX_CHANGED ? null : probs;
+      if (differences(probs, known) > MAX_CHANGED) return null;
+      // Coberta: pColor 0, e o Xadrez mantém o último valor confirmado.
+      hidden.forEach((i) => probs.fill(0, i * 3, i * 3 + 3));
+      return probs;
     },
   };
 }

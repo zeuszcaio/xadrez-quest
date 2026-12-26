@@ -2,11 +2,12 @@
 // Gatilho ou pinça escolhem o que está sob o raio. A barra de baixo (ou o grip) arrasta o
 // painel; o grip apontado para o vazio devolve os dois ao lugar padrão.
 import * as THREE from '../../vendor/three.module.js';
+import { createBoardAR } from './board-ar.js';
 import { createPanels } from './panels.js';
 
-export async function startXR({ panels, onFrame, onEnd }) {
+export async function startXR({ panels, tracking, getHint, onFrame, onEnd }) {
   const session = await navigator.xr.requestSession('immersive-ar', {
-    optionalFeatures: ['local-floor', 'hand-tracking'],
+    optionalFeatures: ['local-floor', 'hand-tracking', 'anchors'],
   });
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(1);
@@ -19,6 +20,7 @@ export async function startXR({ panels, onFrame, onEnd }) {
   const scene = new THREE.Scene();
   const view = new THREE.PerspectiveCamera(70, 1, 0.01, 20);
   const board = createPanels({ scene, panels, floor });
+  const real = createBoardAR({ session, scene, tracking, getHint });
 
   const raycaster = new THREE.Raycaster();
   const rayGeometry = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]);
@@ -26,11 +28,20 @@ export async function startXR({ panels, onFrame, onEnd }) {
     const controller = renderer.xr.getController(i);
     controller.add(new THREE.Line(rayGeometry, new THREE.LineBasicMaterial({ color: 0x8ab4f8 })));
     const dot = new THREE.Mesh(new THREE.SphereGeometry(0.004), new THREE.MeshBasicMaterial({ color: 0xff3b81 }));
-    scene.add(controller, dot);
+    const hand = renderer.xr.getHand(i);
+    scene.add(controller, dot, hand);
+    controller.addEventListener('connected', (event) => { controller.userData.hand = event.data.hand ? hand : null; });
     controller.userData.dot = dot;
     controller.addEventListener('selectstart', () => {
       const hit = hitOf(controller);
+      controller.userData.touched = false;
       if (hit?.grab) board.grab(hit.item, controller);
+      else if (!hit && real.marking) {
+        // Na mão, o ponto é a ponta do indicador; no controle, a ponta de onde sai o raio.
+        const tip = controller.userData.hand?.joints['index-finger-tip'];
+        controller.updateMatrixWorld();
+        controller.userData.touched = real.touch((tip ?? controller).getWorldPosition(new THREE.Vector3()));
+      }
     });
     controller.addEventListener('select', () => {
       const hit = hitOf(controller);
@@ -57,11 +68,12 @@ export async function startXR({ panels, onFrame, onEnd }) {
   let reset = false;
   const started = performance.now();
   let settled = false;
-  renderer.setAnimationLoop(() => {
+  renderer.setAnimationLoop((time, frame) => {
     const head = renderer.xr.getCamera();
     // A primeira pose pode vir zerada; reposiciona depois de um segundo.
     if (!settled && performance.now() - started > 1000) { settled = true; needsPlacement = true; }
     if (needsPlacement && board.place(head, { reset })) needsPlacement = reset = false;
+    if (frame) real.update(time, frame, renderer.xr.getReferenceSpace());
     onFrame(head);
     board.update(head, controllers);
     for (const controller of controllers) {
@@ -76,8 +88,10 @@ export async function startXR({ panels, onFrame, onEnd }) {
     for (const controller of controllers) board.release(controller);
     renderer.setAnimationLoop(null);
     board.dispose();
+    real.save();
     renderer.dispose();
-    onEnd();
+    onEnd(); // mostra o relatório, que sai da calibração ainda ligada
+    tracking.stop();
   });
-  return session;
+  return { end: () => session.end(), board: real };
 }

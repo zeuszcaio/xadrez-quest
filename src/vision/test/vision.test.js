@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { scene, render, exposure, cornerError } from '../sim/render.js';
-import { fitH, applyH } from '../homography.js';
+import { fitH, applyH, BOARD_CORNERS } from '../homography.js';
+import { createQuality } from '../stability.js';
 import { createMarkerLocator, defaultLayout } from '../markers.js';
 import { createBoardLocator, orientByWhiteSide } from '../locator.js';
 
@@ -92,24 +93,81 @@ test('setWhiteSide gira os cantos e recalibrate esquece o lado', () => {
   assert.equal(loc.locate(2, 0, img).oriented, false);
 });
 
-test('stable: parado sim; em movimento ou com mão na frente, não', () => {
+const locked = () => {
   const loc = createBoardLocator({ layout });
-  const still = render(hidden, [size]);
-  loc.command({ name: 'setCorners', corners: still.truth });
-  const read = (img, k) => loc.locate(k, 0, img).stable;
-  assert.equal(read(still, 1), false);
-  read(still, 2);
-  assert.equal(read(still, 3), true);
-  // cabeça virando
-  assert.equal(read(render(hidden, [{ ...size, yaw: 0.04 }]), 4), false);
-  for (let k = 5; k < 8; k++) read(still, k);
-  assert.equal(read(still, 8), true);
-  // "mão": mancha sobre o meio do tabuleiro
-  const [cx, cy] = [0, 1].map((i) => still.truth.reduce((s, p) => s + p[i], 0) / 4);
-  const data = new Uint8ClampedArray(still.data);
-  for (let y = 0; y < still.height; y++) for (let x = 0; x < still.width; x++) {
-    if (Math.hypot(x - cx, y - cy) < 60) data.fill(110, (y * still.width + x) * 4, (y * still.width + x) * 4 + 3);
+  const first = render(hidden, [size]);
+  loc.command({ name: 'setCorners', corners: first.truth });
+  loc.locate(1, 0, first);
+  return { loc, first };
+};
+
+function covered(img, radius) {
+  const [cx, cy] = [0, 1].map((i) => img.truth.reduce((s, p) => s + p[i], 0) / 4);
+  const data = new Uint8ClampedArray(img.data);
+  for (let y = 0; y < img.height; y++) for (let x = 0; x < img.width; x++) {
+    if (Math.hypot(x - cx, y - cy) < radius) data.fill(110, (y * img.width + x) * 4, (y * img.width + x) * 4 + 3);
   }
-  const hand = { ...still, data };
-  for (let k = 9; k < 14; k++) assert.equal(read(hand, k), false, `quadro ${k}`);
+  return { ...img, data };
+}
+
+test('stable: cabeça em movimento continua lendo; borrão forte não', () => {
+  const { loc, first } = locked();
+  assert.equal(loc.locate(2, 0, first).stable, true);
+  const moving = render(hidden, exposure({ ...size, yaw: 0.03 }, 20));
+  assert.equal(loc.locate(3, 66, moving).stable, true);
+  const smeared = render(hidden, exposure({ ...size, yaw: 0.06 }, 250));
+  assert.equal(loc.locate(4, 133, smeared).stable, false);
+});
+
+test('mão no meio: o quadro vale, com as casas cobertas na lista', () => {
+  const { loc, first } = locked();
+  assert.deepEqual(loc.locate(2, 0, first).occluded, []);
+  const res = loc.locate(3, 66, covered(first, 60));
+  assert.equal(res.stable, true);
+  assert.ok(res.occluded.includes('d5') && res.occluded.includes('e4'), res.occluded.join());
+  assert.ok(!res.occluded.includes('a1') && !res.occluded.includes('h8'), res.occluded.join());
+});
+
+test('boardPrior: refina perto do previsto, já orientado', () => {
+  const loc = createBoardLocator({ layout });
+  const img = render(hidden, [size]);
+  const predicted = img.truth.map(([x, y]) => [x + 9, y - 7]);
+  loc.setPrior({ frameId: 1, corners: predicted, sigmaPx: 15 });
+  const res = loc.locate(1, 0, img);
+  assert.equal(res.source, 'lines');
+  assert.equal(res.oriented, true);
+  assert.ok(cornerError(res.corners, img.truth) < 0.15);
+  assert.ok(Math.abs(res.residualPx - Math.hypot(9, 7)) < 3);
+});
+
+test('boardPrior sem tabuleiro à vista devolve o previsto, sem leitura se a previsão é ruim', () => {
+  const loc = createBoardLocator({ layout });
+  const away = render(hidden, [{ ...size, yaw: 1.4 }]);
+  const predicted = render(hidden, [size]).truth;
+  loc.setPrior({ frameId: 1, corners: predicted, sigmaPx: 30 });
+  const res = loc.locate(1, 0, away);
+  assert.deepEqual([res.source, res.oriented, res.stable, res.residualPx], ['pose', true, false, null]);
+  assert.deepEqual(res.corners, predicted);
+});
+
+test('casas fora da imagem entram em occluded', () => {
+  const gray = { width: 400, height: 400, data: new Uint8Array(400 * 400) };
+  // tabuleiro de casas de 50 px, com as colunas a e b para fora da borda esquerda
+  for (let y = 0; y < 400; y++) for (let x = 0; x < 400; x++) gray.data[y * 400 + x] = (((x + 100) / 50 | 0) + (y / 50 | 0)) % 2 ? 60 : 200;
+  const h = fitH(BOARD_CORNERS, [[-100, 0], [300, 0], [300, 400], [-100, 400]]);
+  const { occluded } = createQuality().update(gray, h, 50);
+  assert.ok(occluded.includes('a1') && occluded.includes('b8'), occluded.join());
+  assert.ok(!occluded.includes('e4'), occluded.join());
+});
+
+test('casa escondida solta (peça alta) não é mão; três vizinhas são', () => {
+  const h = fitH(BOARD_CORNERS, [[0, 0], [400, 0], [400, 400], [0, 400]]);
+  const board = (covered) => ({ width: 400, height: 400, data: Uint8Array.from({ length: 160000 }, (_, k) => {
+    const i = (k % 400) / 50 | 0, j = (k / 400 | 0) / 50 | 0;
+    return covered.includes(j * 8 + i) ? 130 : (i + j) % 2 ? 60 : 200;
+  }) });
+  const quality = createQuality();
+  quality.update(board([]), h, 50);
+  assert.deepEqual(quality.update(board([28]), h, 50).occluded, []);
+  assert.deepEqual(quality.update(board([28, 36, 44]), h, 50).occluded, ['e5', 'e4', 'e3']);
 });
