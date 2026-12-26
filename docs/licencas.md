@@ -11,7 +11,7 @@ Levantamento de 26/12/2026. Não é parecer jurídico.
 | js-aruco2 (inclui trechos BSD, MIT e LGPL-3.0) | MIT e outras | `vendor/aruco/LICENSE.txt` | sim |
 | YOLOX nano e tiny (pesos treinados em COCO) | Apache-2.0 | `models/YOLOX.LICENSE` | sim |
 
-## Entram depois
+## Entram com o PR 3 (Xadrez), em `src/chess/vendor/`
 | Componente | Licença | O que fazer |
 |---|---|---|
 | chess.js 1.4.0 | BSD-2-Clause | copiar o arquivo de licença junto |
@@ -30,6 +30,8 @@ Levantamento de 26/12/2026. Não é parecer jurídico.
   numa release do próprio repositório, que não depende de terceiros.
 - O HTML e o JavaScript do app são servidos sem minificação: o que se baixa já é o fonte.
 - GPL não impede uso pessoal nem comercial. Ela obriga a entregar o fonte a quem receber o programa.
+- O `ORIGEM.md` do PR 3 aponta o fonte na tag `v19.0.2`. Não consegui abrir essa página para confirmar
+  que a tag existe: conferir antes de publicar.
 - A rede NNUE vai embutida no motor. O Stockfish informa que ela é treinada com dados do Leela
   Chess Zero sob ODbL; não encontrei uma licença separada para o arquivo da rede.
 
@@ -40,7 +42,7 @@ Levantamento de 26/12/2026. Não é parecer jurídico.
 | YOLOX (código e pesos) | Apache-2.0. Opção recomendada para detecção. |
 | Poly Haven (texturas, HDRIs, modelos 3D) | CC0. Serve para dados sintéticos. |
 | Outros modelos 3D de peças | Conferir um a um e registrar aqui. |
-| ChessReD (fotos reais) | **Licença não confirmada.** Não usar até confirmar na página do dataset (data.4tu.nl). |
+| ChessReD (fotos reais) | **CC BY-NC-SA 4.0**: sem uso comercial, e o que for derivado leva a mesma licença. Não usar no treino de um modelo publicado neste projeto GPL-3.0; se usar, só para medir acerto. |
 | Roboflow "Chess Pieces" (292 fotos) | **Licença não confirmada.** A página só diz "public license". |
 | Fotos tiradas por você | Sem restrição de terceiros. |
 
@@ -54,5 +56,6 @@ Levantamento de 26/12/2026. Não é parecer jurídico.
 - [Perguntas sobre a GPL (GNU)](https://www.gnu.org/licenses/gpl-faq)
 - [Stockfish](https://github.com/official-stockfish/Stockfish) e [Stockfish.js](https://github.com/nmrugg/stockfish.js)
 - [Licença Ultralytics](https://ultralytics.com/license)
+- [ChessReD no 4TU](https://data.4tu.nl/datasets/99b5c721-280b-450b-b058-b2900b69a90f/2)
 - [Licença Poly Haven](https://polyhaven.com/license)
 - [Roboflow Chess Pieces](https://public.roboflow.com/object-detection/chess-full)

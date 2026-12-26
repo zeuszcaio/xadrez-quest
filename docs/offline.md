@@ -22,6 +22,9 @@ exige gerar a lista de novo, senão a instalação é recusada e o óculos fica 
 `node src/pwa/gerar-precache.mjs --check` acusa o esquecimento. A saída definitiva é publicar o
 Pages por GitHub Actions gerando a lista na hora, o que muda a configuração do Pages.
 
+O cache guarda a raiz, `src/`, `vendor/` e `models/`. **`ml/` fica fora:** o ONNX que o app usa
+precisa ser publicado em `models/` ou `src/model/`.
+
 Arquivos de teste ficam fora do app quando estão em pastas `teste/`, `testes/`, `simulados/`,
 `mocks/` ou terminam em `.test.js`.
 

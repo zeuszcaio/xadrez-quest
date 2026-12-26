@@ -1,4 +1,4 @@
-# Interfaces entre os módulos (v3)
+# Interfaces entre os módulos (v3.2)
 
 Fluxo: quadro da câmera → cantos → posição FEN → lance → seta.
 Cada módulo trabalha com dados simulados neste formato, sem esperar os outros.
@@ -30,7 +30,8 @@ BoardCorners = { type: "boardCorners", frameId, t,
 BoardReading = { type: "boardReading", frameId, t, squares: [{ piece: "P"|...|null, p: 0..1 }] }
 
 // 5. Xadrez → painel e AR, depois de confirmar em vários quadros. positionId só cresce.
-Position = { type: "position", positionId, t, fen, status: "confirmed" | "uncertain",
+// turn null = vez desconhecida: a interface pede a vez. Nesse caso o FEN traz "w" só para ser válido; não usar.
+Position = { type: "position", positionId, t, fen, turn: "w" | "b" | null, status: "confirmed" | "uncertain",
              uncertain: ["e4"], corrected: ["d5"] }
 
 // 6. Xadrez → AR e painel. scoreCp e mate: ponto de vista de quem joga; um deles é null.
@@ -38,7 +39,7 @@ MoveHint = { type: "moveHint", positionId, fen, from: "g1", to: "f3", promotion:
              uci: "g1f3", san: "Nf3", scoreCp: number | null, mate: number | null, depth }
 
 // 7. Xadrez → AR e painel: apagar a seta e o lance
-ClearHint = { type: "clearHint", positionId, reason: "changed" | "uncertain" | "invalid" | "gameOver" }
+ClearHint = { type: "clearHint", positionId, reason: "changed" | "uncertain" | "noTurn" | "invalid" | "gameOver" }
 
 // 8. AR: tabuleiro no espaço do óculos (metros), calibrado pelo usuário, ordem a8, h8, h1, a1
 BoardPose = { type: "boardPose", t, corners: [{x,y,z} x4], tracked: boolean }
@@ -69,9 +70,9 @@ A interface no AR (Câmera e AR) cria os comandos. O dono é quem guarda o valor
 | `setCorners` | `frameId, corners` (a8, h8, h1, a1) | Visão | Cantos manuais, ponto de partida do acompanhamento |
 | `recalibrate` | `target: "image" \| "ar" \| "all"` | Visão (`image`), AR (`ar`) | Esquece os cantos e pede de novo |
 
-- **Vez:** começa sem valor, e sem ela não há dica. Se a mudança entre duas posições confirmadas for um lance legal, o Xadrez troca a vez e atualiza roque e en passant sozinho. Se não for, pergunta a vez de novo.
+- **Vez:** começa sem valor (`turn: null`), e sem ela não há dica. Se a mudança entre duas posições confirmadas for um lance legal, o Xadrez troca a vez e atualiza roque e en passant sozinho. Se não for, volta a `turn: null` e a interface pergunta de novo. Lance em etapas (peça na mão, capturada já retirada) também deixa `turn: null`, que volta sozinho quando o lance legal se completa.
 - **Roque e en passant:** começam em `-`. O en passant informado vale só para a posição atual.
-- **Correção de peça:** vale enquanto o Modelo repetir naquela casa a mesma leitura que foi corrigida. Se a leitura confirmada mudar, a correção cai.
+- **Correção de peça:** vale enquanto o Modelo repetir naquela casa a mesma leitura que foi corrigida. Se a leitura confirmada mudar, a correção cai. Se a peça corrigida era lida como vazia, a correção cai também quando a peça aparece em outra casa.
 - Qualquer comando que altere o FEN gera nova `Position` e apaga a dica anterior.
 
 ## Dica antiga
