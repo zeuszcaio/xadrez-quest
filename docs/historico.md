@@ -120,7 +120,8 @@ Pedidos das 16:17, publicados em `/treinador-teste/` às 16:51
 [19](https://github.com/zeuszcaio/xadrez-quest/pull/19),
 [21](https://github.com/zeuszcaio/xadrez-quest/pull/21) e
 [22](https://github.com/zeuszcaio/xadrez-quest/pull/22)). `/treinador/` não mudou.
-**Ainda não testado no óculos.**
+O teste seguinte no óculos tratou do ângulo de visão (abaixo); estes itens ainda não têm resultado
+confirmado.
 
 - Dica só para o lado escolhido, com o motor parado na vez do adversário.
 - Bipes diferentes para lance confirmado e sequência perdida, com opção de desligar.
@@ -153,22 +154,47 @@ pelo xadrez reais. Os scripts dessa bateria ainda não estão no repositório.
 |---|---|---|---|
 | `/partida/` | 56 | 49 | 0 |
 | `/treinador/` | 56 | 51 | 0 |
+| `main` com os PRs 25 e 26 | 56 | 52 | 0 |
+| O mesmo, com peça branca pálida | 54 | 52 | 0 |
 
 Ela não testa mão sobre o tabuleiro, borrão de movimento, a página nem o AR.
 
-## Leitura vista de ângulo (2026-12-26)
+## Leitura vista de ângulo
 
-No óculos, fora da visão de frente, a leitura errou (principalmente peça branca em casa clara).
-O erro na cor não se repetiu fora do óculos: com o contorno certo, não há erros até 30° para os
-lados, nem na simulação nem nas fotos reais a 32°. Os erros só aparecem com o contorno torto
-(0,2 casa ou mais) ou olhando cerca de 30° mais baixo que na calibração. O modelo foi retreinado,
-incluindo peça branca quase da cor da casa clara (30° mais baixo, na simulação: de 5 a 6 para
-cerca de 3 casas erradas; lances com branca pálida: não piora). Falta medir no óculos.
+**No óculos (18:13, `/treinador-teste/`):** fora da visão de frente o app errava, principalmente
+peça branca em casa clara. Meta pedida: pelo menos 20° para cada lado da posição de calibração (30°
+se custar pouco), também olhando mais de cima ou mais baixo, sem piorar de frente.
+
+**Causa.** O erro de cor não se repetiu com o contorno certo: quase nenhum até 30° para os lados (até 0,4
+casa errada por leitura na simulação) e nenhum nas fotos reais a 32°. Visto de lado, o contorno achado na imagem escorregava uma
+fileira para a moldura do tabuleiro, e as casas eram lidas no lugar errado. É a causa mais provável
+do que se viu no óculos, **ainda não confirmada** lá.
+
+- [PR 24](https://github.com/zeuszcaio/xadrez-quest/pull/24), publicado às 18:31: ângulo de visão no
+  relatório e botão **Salvar diagnóstico** (recorte do tabuleiro, contorno e as 64 leituras; nada é
+  enviado sozinho). Nenhum diagnóstico do óculos foi analisado ainda.
+- [PR 26](https://github.com/zeuszcaio/xadrez-quest/pull/26), publicado às 19:35: cada fileira de
+  fora precisa ter casas inequívocas, o que impede o contorno de escorregar para a moldura.
+- [PR 25](https://github.com/zeuszcaio/xadrez-quest/pull/25), publicado às 19:47: leitura de cor
+  retreinada para contorno torto, olhar mais baixo e peça branca pálida. A primeira tentativa foi
+  barrada na revisão por piorar com branca pálida (42 de 56 lances, contra 51).
+
+**Simulado, calibrando só de frente, casas erradas por leitura:**
+
+| Olhar | Resultado |
+|---|---|
+| 10°, 20° e 30° para um lado, só com o PR 26 | de 6,6, 4,0 e 2,1 para 0,1 ou menos |
+| 30° mais baixo, só com o PR 25 | de cerca de 7 para 3 |
+
+**Limite com tudo junto (simulado):** 30° para cada lado; 10° mais baixo funciona bem; 20° mais baixo
+erra cerca de 0,8; 30° mais baixo falha; 30° mais alto, com reflexo, erra até 2,9. A meta de 20° na
+inclinação para baixo ainda não foi atingida por inteiro. 104 testes passam.
 
 ## Ainda sem teste ou pendente
 
 - Seta na casa certa no óculos, inclusive depois de levantar e voltar.
 - Correções do contorno, lances rápidos e itens novos no óculos.
+- A leitura vista de ângulo no óculos, depois dos PRs 25 e 26.
 - A detecção da mão com uma mão de verdade.
 - Modo avião no óculos (suposto funcionando por enquanto; conferir na fase 4).
 - Aquecimento do óculos.
