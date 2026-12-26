@@ -5,6 +5,7 @@ import { STILL_SPEED, createCalibration, createPoseBuffer } from './calibration.
 const BLUR_SPEED = 1.0;    // rad/s (≈57°/s): acima disso o quadro sai borrado
 const FIT_EVERY = 1500;    // ms entre ajustes
 const FIT_SAMPLES = 5;     // amostras novas para valer um ajuste
+const COVERED = 2;          // casas cobertas acima disto: há mão na frente
 const AWAY_MS = 3000;      // tempo sem ver o tabuleiro que conta como "saiu e voltou"
 const KEEP_ERRORS = 500;
 
@@ -82,6 +83,8 @@ export function createTracking({ onFit } = {}) {
 
       const blurred = speed > BLUR_SPEED;
       if (blurred) counts.borrados++;
+      // O que a Visão recusa (mão na frente, borrão) não é lido, com a cabeça parada ou não.
+      const rejected = message.stable === false || (message.occluded?.length ?? 0) > COVERED;
       const inside = predicted.every(([x, y]) => x > -size && y > -size && x < width + size && y < height + size);
 
       if (best) {
@@ -103,13 +106,12 @@ export function createTracking({ onFit } = {}) {
         }
         return {
           ...message, corners: best.corners, oriented: true, source: 'lines', residualPx: best.distance,
-          // Cabeça em movimento, sozinha, não é motivo para descartar.
-          stable: !blurred && (message.stable !== false || speed >= STILL_SPEED),
+          stable: !blurred && !rejected,
         };
       }
 
       // Sem as linhas: a previsão só serve depois de ajustada e com o tabuleiro inteiro à vista.
-      const usable = calibration.trusted && inside && !blurred;
+      const usable = calibration.trusted && inside && !blurred && !rejected;
       if (usable) counts.pose++;
       return {
         ...message, corners: calibration.trusted && inside ? predicted : null, oriented: calibration.trusted && inside,

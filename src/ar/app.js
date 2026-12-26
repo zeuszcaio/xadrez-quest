@@ -206,6 +206,8 @@ async function openCamera() {
       prior: (...frame) => tracking.frame(...frame),
       onCorners(raw) {
         const message = tracking.calibrated ? tracking.corners(raw) : raw;
+        // Calibrado não há lado a confirmar (a calibração salva pode chegar depois da sugestão).
+        if (tracking.calibrated) confirmSide = false;
         // Visão perdida com o ajuste pronto: devolve a ela os cantos previstos.
         if (tracking.calibration?.trusted && message.source === 'pose' && message.stable
           && !raw.corners && performance.now() - reseeded > 700) {
