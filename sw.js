@@ -1,7 +1,7 @@
 // Guarda tudo em cache na primeira abertura, para funcionar em modo avião.
 // Mude VERSION sempre que algum arquivo mudar.
 // Prefixo próprio (xqp-): não apaga o cache da página da fase 1, que divide a origem.
-const VERSION = 'xqp-partida-v1';
+const VERSION = 'xqp-partida-v2';
 const FILES = [
   './', 'index.html', 'fase1.html',
   'src/ar/app.js', 'src/ar/camera-panel.js',
@@ -13,7 +13,8 @@ const FILES = [
   'src/chess/vendor/stockfish/stockfish-19-lite-single.js',
   'src/chess/vendor/stockfish/stockfish-19-lite-single.wasm',
   'src/model/worker.js', 'src/model/frame-slot.js', 'src/model/geometry.js',
-  'src/model/preprocess.js', 'src/model/reading.js', 'src/model/pieces-synthetic.onnx',
+  'src/model/preprocess.js', 'src/model/reading.js', 'src/model/color.js', 'src/model/color-reader.js',
+  'src/model/colors-synthetic.onnx',
   'app.js', 'camera.js', 'ar.js', 'markers-worker.js', 'model-worker.js',
   'marcadores.html', 'manifest.webmanifest', 'icon.svg',
   'vendor/three.module.js', 'vendor/three.core.js',

@@ -20,9 +20,15 @@ const chess = createChess({
   onMessage(message) {
     if (message.type !== 'position') return;
     position = message;
-    if (message.mode !== 'game' || message.status !== 'confirmed') return;
-    if (!message.history.length) calibrating = true;
-    reference = message;
+    if (message.mode !== 'game') return;
+    // No início a partida só vira "confirmed" depois de vista, e o Modelo só lê depois de
+    // calibrar: a posição inicial conhecida vai como confirmada (interfaces v4.1, startGame).
+    const start = !message.history.length;
+    if (!start && message.status !== 'confirmed') return;
+    // Repetir a mesma posição faria o Modelo recalibrar à toa.
+    if (reference && reference.fen === message.fen && reference.history.length === message.history.length) return;
+    if (start) calibrating = true;
+    reference = { ...message, status: 'confirmed' };
     pipeline?.position(reference);
   },
 });
@@ -52,7 +58,7 @@ function lines() {
   const ms = readingMs ? ` (${Math.round(readingMs.preprocess + readingMs.inference)} ms por leitura)` : '';
   return [
     first,
-    `Modelo de teste: ${modelStatus}${ms}. Ele ainda erra muito em peças reais.`,
+    `Leitura de cor: ${modelStatus}${ms}.`,
     `Câmera: ${camera.width}×${camera.height}, ${camera.fps.toFixed(0)} FPS`,
   ];
 }
@@ -81,6 +87,7 @@ const cameraPanel = createCameraPanel({
   },
   onWhiteSide(whiteEdge) {
     pipeline.command(command('setWhiteSide', { frameId: lastFrameId, whiteEdge }));
+    if (reference) pipeline.position(reference);
   },
 });
 
