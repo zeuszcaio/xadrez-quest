@@ -26,8 +26,8 @@ test('mesmo frameId com cantos orientados: lê, fecha e avisa', async () => {
   assert.deepEqual(s.closed, [1]);
 });
 
-test('sem cantos ou sem orientação: descarta sem ler', async () => {
-  for (const extra of [{ corners: null }, { oriented: false }, { stable: false }]) {
+test('sem cantos ou em movimento: descarta sem ler', async () => {
+  for (const extra of [{ corners: null }, { stable: false }]) {
     const s = setup(async () => assert.fail('não deveria ler'));
     await s.slot.frame(s.frame(1));
     await s.slot.corners(s.corners(1, extra));

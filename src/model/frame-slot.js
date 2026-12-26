@@ -28,7 +28,7 @@ export function createFrameSlot({ read, post, timeoutMs = 500, setTimer = setTim
 
   async function match(corners) {
     const frame = release();
-    if (!corners.corners || !corners.oriented || corners.stable === false) {
+    if (!corners.corners || corners.stable === false) {
       discard(frame);
       return;
     }

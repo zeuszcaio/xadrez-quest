@@ -5,11 +5,13 @@
 //
 // Modo partida: lê só vazia, branca ou preta (color/pColor); piece vem null. Só há leitura
 // depois de calibrar com a `position` confirmada (alguns quadros estáveis).
+// Com `oriented: false`, compara as 4 rotações com a última posição e devolve
+// `{type:'whiteSide', frameId, whiteEdge, confidence}` quando uma se destaca.
 // Usa WASM em uma thread. O WebGPU só entra depois de medido no óculos.
 import * as ort from '../../vendor/ort/ort.webgpu.min.mjs';
 import { boardTensor, TENSOR_SHAPE } from './preprocess.js';
 import { boardReading } from './reading.js';
-import { createColorReader } from './color-reader.js';
+import { createColorReader, orientCorners } from './color-reader.js';
 import { createFrameSlot } from './frame-slot.js';
 
 ort.env.wasm.wasmPaths = new URL('../../vendor/ort/', import.meta.url).href;
@@ -35,10 +37,15 @@ async function read(frame, corners) {
   const context = canvas.getContext('2d', { willReadFrequently: true });
   context.drawImage(image, 0, 0, width, height);
   const { data } = context.getImageData(0, 0, width, height);
-  boardTensor(data, width, height, corners.corners, tensor);
+  const oriented = corners.oriented ? corners.corners : orientCorners(corners.corners, 0);
+  boardTensor(data, width, height, oriented, tensor);
   const prepared = performance.now();
   const s = await session;
   const output = await s.run({ crops: new ort.Tensor('float32', tensor, TENSOR_SHAPE) });
+  if (!corners.oriented) {
+    const side = reader.whiteSide(output.probs.data);
+    return side && { type: 'whiteSide', frameId: frame.frameId, ...side };
+  }
   const probs = reader.read(data, width, height, corners.corners, output.probs.data);
   if (!probs) return null;
   const reading = boardReading(probs, frame.frameId, frame.t);
