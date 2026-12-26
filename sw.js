@@ -1,6 +1,6 @@
 // Guarda tudo em cache na primeira abertura, para funcionar em modo avião.
 // Mude VERSION sempre que algum arquivo mudar.
-const VERSION = 'xq-fase1-v2';
+const VERSION = 'xq-fase1-v3';
 const FILES = [
   './', 'index.html', 'app.js', 'camera.js', 'ar.js', 'markers-worker.js', 'model-worker.js',
   'marcadores.html', 'manifest.webmanifest', 'icon.svg',
@@ -22,7 +22,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('xq-') && k !== VERSION).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
