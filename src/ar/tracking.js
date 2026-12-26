@@ -5,7 +5,6 @@ import { STILL_SPEED, createCalibration, createPoseBuffer } from './calibration.
 const BLUR_SPEED = 1.0;    // rad/s (≈57°/s): acima disso o quadro sai borrado
 const FIT_EVERY = 1500;    // ms entre ajustes
 const FIT_SAMPLES = 5;     // amostras novas para valer um ajuste
-const COVERED = 2;          // casas cobertas acima disto: há mão na frente
 const AWAY_MS = 3000;      // tempo sem ver o tabuleiro que conta como "saiu e voltou"
 const KEEP_ERRORS = 500;
 
@@ -83,8 +82,9 @@ export function createTracking({ onFit } = {}) {
 
       const blurred = speed > BLUR_SPEED;
       if (blurred) counts.borrados++;
-      // O que a Visão recusa (mão na frente, borrão) não é lido, com a cabeça parada ou não.
-      const rejected = message.stable === false || (message.occluded?.length ?? 0) > COVERED;
+      // O que a Visão recusa (borrão, tabuleiro quase todo coberto) não é lido, com a cabeça
+      // parada ou não. Casas cobertas por mão seguem em `occluded`: o Modelo as manda sem peso.
+      const rejected = message.stable === false;
       const inside = predicted.every(([x, y]) => x > -size && y > -size && x < width + size && y < height + size);
 
       if (best) {

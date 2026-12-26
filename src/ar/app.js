@@ -56,6 +56,7 @@ let modelStatus = 'carregando';
 let readingMs = null;
 let note = '';
 
+const RESUMING = 'Partida retomada: olhe o tabuleiro para conferir.';
 const command = (name, data = {}) => ({ type: 'command', t: performance.now(), name, ...data });
 
 function lines() {
@@ -67,7 +68,7 @@ function lines() {
     : !quad ? 'Aponte para o tabuleiro inteiro. Se ele não for achado, toque em "Marcar cantos".'
       : !oriented ? 'Aqui na imagem, toque na borda rosa do tabuleiro onde estão as peças brancas.'
         : !stable ? 'Esperando: tabuleiro em movimento ou coberto.'
-          : calibrating ? 'Calibrando as cores: posição inicial, sem a mão na frente e cabeça parada.'
+          : calibrating ? (position?.history?.length ? RESUMING : 'Calibrando as cores: posição inicial, sem a mão na frente e cabeça parada.')
           : position?.options?.length ? 'Não sei qual foi o lance. Escolha no diagrama.'
             : 'Faça um lance e olhe para o tabuleiro.';
   const ms = readingMs ? ` (${Math.round(readingMs.preprocess + readingMs.inference)} ms por leitura)` : '';
@@ -88,7 +89,7 @@ function calibratedLines() {
     : tracking.moved ? 'O tabuleiro parece ter saído do lugar. Toque em "Recalibrar tabuleiro".'
       : paused ? 'Leitura pausada: arrume as peças e toque em "Retomar leitura".'
         : position?.options?.length ? 'Não sei qual foi o lance. Escolha no diagrama.'
-          : calibrating ? 'Calibrando as cores: deixe a posição inicial à vista.'
+          : calibrating ? (position?.history?.length ? RESUMING : 'Calibrando as cores: deixe a posição inicial à vista.')
             : 'Faça um lance.';
   const { calibration } = tracking;
   return [

@@ -21,10 +21,10 @@ test('leitura com a cabeça em movimento normal é aproveitada', () => {
   assert.equal(run({}, 0.4).stable, true);
 });
 
-test('mão na frente com a cabeça em movimento é descartada', () => {
+test('o que a Visão recusa é descartado também com a cabeça em movimento', () => {
   assert.equal(run({ stable: false }, 0.4).stable, false);
-  assert.equal(run({ occluded: ['e2', 'e3', 'd3'] }, 0.4).stable, false);
-  assert.equal(run({ occluded: ['e2'] }, 0.4).stable, true);
+  // Casas cobertas passam adiante, para o Modelo mandá-las sem peso.
+  assert.deepEqual(run({ occluded: ['e2'] }, 0.4).occluded, ['e2']);
 });
 
 test('quadro muito borrado é descartado', () => {
