@@ -145,7 +145,8 @@ async function openCamera() {
         quad = message.corners;
         oriented = message.oriented;
         stable = message.stable;
-        if (!oriented) confirmSide = false;
+        // A Visão leva alguns quadros para aplicar o lado: a confirmação só cai se o tabuleiro sumir.
+        if (!quad) confirmSide = false;
       },
       // O Modelo descobriu o lado pelas cores. No começo pede confirmação; no meio do jogo aplica.
       onWhiteSide({ frameId, whiteEdge }) {
