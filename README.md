@@ -11,7 +11,7 @@ A história completa, com as decisões e o resultado de cada teste, está em
 
 | Link | O que é | Testado no óculos |
 |---|---|---|
-| [/treinador-teste/](https://zeuszcaio.github.io/xadrez-quest/treinador-teste/) | Correções e itens novos (lado, bipes, mão como guia) | Ainda não |
+| [/treinador-teste/](https://zeuszcaio.github.io/xadrez-quest/treinador-teste/) | Correções e itens novos (lado, bipes, mão como guia, ângulo) | Sim, errava fora da visão de frente; a correção ainda não foi testada |
 | [/treinador/](https://zeuszcaio.github.io/xadrez-quest/treinador/) | Calibração, seta e histórico | Sim, com problemas no contorno e em lances rápidos |
 | [/partida/](https://zeuszcaio.github.io/xadrez-quest/partida/) | Primeira partida, só pela imagem, com diagrama | Sim, lances bem reconhecidos |
 | [/etapa1/](https://zeuszcaio.github.io/xadrez-quest/etapa1/) | Ajuste dos painéis | Não |
