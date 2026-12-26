@@ -163,8 +163,12 @@ async function benchmark() {
     modelStatus = 'O teste do modelo falhou.';
     done();
   };
-  const bitmap = await createImageBitmap(camera.source);
-  worker.postMessage(bitmap, [bitmap]);
+  try {
+    const bitmap = await createImageBitmap(camera.source);
+    worker.postMessage(bitmap, [bitmap]);
+  } catch (error) {
+    worker.onerror(error);
+  }
 }
 
 function statusLines() {
@@ -184,7 +188,8 @@ function statusLines() {
 function trackMotion(stats, head, now) {
   const q = head.quaternion.clone().setFromRotationMatrix(head.matrixWorld);
   const dt = (now - stats.lastPose) / 1000;
-  if (stats.q && dt > 0) {
+  // No primeiro segundo a pose salta de zero para a real; isso não é movimento.
+  if (stats.q && dt > 0 && now - stats.inicio > 1000) {
     const speed = stats.q.angleTo(q) * 180 / Math.PI / dt;
     stats.headSpeed += (speed - stats.headSpeed) * Math.min(1, dt * 8); // suaviza
     stats.motion = stats.headSpeed > 30 ? 'emMovimento' : stats.headSpeed < 10 ? 'parada' : 'intermediaria';
