@@ -3,7 +3,7 @@
 
 /**
  * @param {object} options
- * @param {(frame, corners) => Promise<object>} options.read devolve a BoardReading
+ * @param {(frame, corners) => Promise<object|null>} options.read devolve a BoardReading ou null
  * @param {(message) => void} options.post
  */
 export function createFrameSlot({ read, post, timeoutMs = 500, setTimer = setTimeout, clearTimer = clearTimeout }) {
@@ -28,15 +28,18 @@ export function createFrameSlot({ read, post, timeoutMs = 500, setTimer = setTim
 
   async function match(corners) {
     const frame = release();
-    if (!corners.corners || !corners.oriented) {
+    if (!corners.corners || !corners.oriented || corners.stable === false) {
       discard(frame);
       return;
     }
     busy = true;
     let dropped = true;
     try {
-      post(await read(frame, corners));
-      dropped = false;
+      const reading = await read(frame, corners); // null: nada a informar neste quadro
+      if (reading) {
+        post(reading);
+        dropped = false;
+      }
     } catch (error) {
       post({ type: 'modelError', frameId: frame.frameId, message: String(error?.message ?? error) });
     } finally {

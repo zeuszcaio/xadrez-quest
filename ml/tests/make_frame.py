@@ -10,8 +10,10 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import render  # noqa: E402
 
+START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 rng = np.random.default_rng([99, 0])
-labels = render.random_position(rng)
-img, corners = render.render(rng, labels)
+labels = np.array([0 if c == "." else render.PIECES.index(c) + 1
+                   for c in "rnbqkbnrpppppppp" + "." * 32 + "PPPPPPPPRNBQKBNR"])
+img, corners = render.render(rng, labels, "set")
 Image.fromarray(img).save(sys.argv[1], quality=95)
-Path(sys.argv[2]).write_text(json.dumps({"corners": corners.tolist(), "labels": labels.tolist()}))
+Path(sys.argv[2]).write_text(json.dumps({"corners": corners.tolist(), "labels": labels.tolist(), "fen": START}))

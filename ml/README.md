@@ -6,17 +6,18 @@ O modelo publicado (`src/model/pieces-synthetic.onnx`) não serve para uso real.
 
 ## Como funciona
 
-- Dos 4 cantos sai a pose aproximada da câmera. Para cada casa, recorta-se a caixa que a peça
-  ocuparia (base + 1,9 casa de altura), em 64x96, com um 4º canal marcando a base da casa.
-- Uma CNN pequena (183 mil parâmetros, 0,7 MB) classifica os 64 recortes em uma passada:
-  vazia ou uma das 12 peças.
+- Dos 4 cantos sai a pose aproximada da câmera. O Worker usa o **classificador de cor**
+  (`src/model/colors-synthetic.onnx`: vazia, branca, preta) junto com uma **calibração** feita na
+  posição conhecida do começo da partida (`color.js`, `color-reader.js`). Peso 0,6 e 0,4.
+- O classificador de tipo (13 classes, `pieces-synthetic.onnx`) não é usado: nas fotos reais
+  acertou só 43% das peças.
 
 ## Rodar
 
 ```sh
 pip install -r ml/requirements.txt
-python ml/make_data.py          # 1500 tabuleiros de treino, ~2 min em 4 núcleos, ~2,7 GB
-python ml/train.py --epochs 16  # ~10 min em 4 núcleos
+python ml/make_data.py                              # ~10 min, ~9 GB
+python ml/train.py --classes 3 --boards 2500 --epochs 6   # ~6 min em 4 núcleos
 python ml/evaluate.py
 node --test src/model/test/*.test.js
 python ml/tests/make_frame.py /tmp/quadro.jpg /tmp/quadro.json
@@ -26,18 +27,20 @@ node src/model/test/browser.mjs /tmp/quadro.jpg /tmp/quadro.json vendor   # prec
 `ml/render.py` e `ml/geometry.py` mudam junto com `src/model/`; depois rode
 `python ml/tests/make_fixture.py`.
 
-## Resultado em 2026-12-26 (só dados sintéticos)
+## Resultado em 2026-12-26, casas erradas de 64 (vazia, branca ou preta)
 
-| Conjunto | Posições | Casas erradas (média / pior) | Com até 1 erro | Acerto em casas ocupadas |
-|---|---|---|---|---|
-| Mesmo gerador do treino | 200 | 2,24 / 9 | 43% | 91,8% |
-| Cores e proporções diferentes | 100 | 6,31 / 14 | 6% | 76,2% |
+| Leitura | 9 fotos reais | Lances simulados (câmera nova a cada lance) |
+|---|---|---|
+| Modelo de 13 tipos (antigo), reduzido a cor | 4,6 | não medido |
+| Classificador de cor | 0,22 | 0,047 |
+| Só calibração | 0 | muito pior (câmera muda demais) |
+| Os dois (em uso) | 0,11 | 0,021 |
 
-A meta da fase 2 (até 1 casa errada, fotos reais, 20+ posições, 2 luzes) **não** está atingida,
-e estes números não dizem qual é o acerto no tabuleiro real. A segunda linha mostra o quanto o
-modelo cai quando a aparência muda.
-
-No Chromium de um servidor (não no Quest): 31 ms de preparo e 38 ms de inferência por quadro.
+Ressalvas: as 9 fotos são quase a mesma posição, sem lances; o gerador `set` foi desenhado
+olhando para elas e o peso 0,4 foi escolhido nestas mesmas medidas, então os números reais são
+otimistas. Os lances foram medidos só em imagens sintéticas (379 de 380 casas que mudaram lidas
+certo, com a posição anterior confirmada). Nada foi medido com os cantos automáticos, com mão na
+frente ou rodando no Quest.
 
 ## Licenças
 
