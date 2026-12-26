@@ -1,6 +1,7 @@
 // Guarda tudo em cache na primeira abertura, para funcionar em modo avião.
 // Mude VERSION sempre que algum arquivo mudar.
-const VERSION = 'xq-fase2-v1';
+// Prefixo próprio (xqp-): não apaga o cache da página da fase 1, que divide a origem.
+const VERSION = 'xqp-partida-v1';
 const FILES = [
   './', 'index.html', 'fase1.html',
   'src/ar/app.js', 'src/ar/camera-panel.js',
@@ -32,7 +33,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('xq-') && k !== VERSION).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('xqp-') && k !== VERSION).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -40,6 +41,8 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   event.respondWith(
-    caches.match(event.request, { ignoreSearch: true }).then((hit) => hit ?? fetch(event.request)),
+    caches.open(VERSION)
+      .then((cache) => cache.match(event.request, { ignoreSearch: true }))
+      .then((hit) => hit ?? fetch(event.request)),
   );
 });
