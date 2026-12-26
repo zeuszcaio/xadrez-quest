@@ -4,6 +4,7 @@ import { applyH } from './homography.js';
 import { sample } from './image.js';
 
 const CHANGE = 22; // níveis de cinza que uma casa muda quando algo passa por cima
+const BLOB = 3;    // casas vizinhas escondidas que já são mão, não peça
 
 /** Cinza em volta do centro (onde fica a peça) e nos quatro cantos (onde o tabuleiro aparece). */
 export function readCells(gray, h) {
@@ -42,14 +43,15 @@ export function occludedCells({ cells }, reference) {
   }
   const hidden = cells.map((c, k) => c.seen <= 1 && changed(k));
   const around = (k) => [k - 8, k + 8, k % 8 ? k - 1 : -1, k % 8 < 7 ? k + 1 : -1].filter((n) => n >= 0 && n < 64);
-  if (!reference) {
-    // sem referência, uma peça grande pode esconder os cantos de uma casa solta: só manchas contam
-    const size = (start, seen) => { seen.add(start); for (const n of around(start)) if (hidden[n] && !seen.has(n)) size(n, seen); return seen.size; };
-    return cells.map((c, k) => k).filter((k) => hidden[k] && size(k, new Set()) >= 3);
-  }
+  // Uma peça alta esconde os cantos de uma ou duas casas soltas; mão e braço formam uma mancha.
+  // vizinhas na diagonal também contam: uma mão cinza esconde só as casas de uma das cores
+  const near = (k) => cells.map((c, n) => n).filter((n) => n !== k && Math.abs((n % 8) - (k % 8)) <= 1 && Math.abs((n >> 3) - (k >> 3)) <= 1);
+  const size = (start, seen) => { seen.add(start); for (const n of near(start)) if (hidden[n] && !seen.has(n)) size(n, seen); return seen.size; };
+  const blob = hidden.map((h, k) => h && size(k, new Set()) >= BLOB);
+  if (!reference) return cells.map((c, k) => k).filter((k) => blob[k]);
   // a borda da mão cobre casas só em parte: as vizinhas que também mudaram vão junto
-  return cells.map((c, k) => k).filter((k) => hidden[k] || (changed(k) && cells[k].seen <= 2
-    && around(k).some((n) => hidden[n])));
+  return cells.map((c, k) => k).filter((k) => blob[k] || (changed(k) && cells[k].seen <= 2
+    && around(k).some((n) => blob[n])));
 }
 
 export const squareName = (k) => 'abcdefgh'[k % 8] + (8 - (k >> 3));
