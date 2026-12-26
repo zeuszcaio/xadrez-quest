@@ -80,7 +80,7 @@ export function createChess({ onMessage, canvas, onDraw, engine, movetime = 800,
   // Emite uma Position nova quando algo mudou: apaga a dica, para o motor e só então recalcula.
   function update() {
     const next = state.state();
-    const nextKey = [next.fen, next.turn, next.problem, next.uncertain, next.corrected, next.history, next.options].join('|');
+    const nextKey = [next.fen, next.turn, next.problem, next.uncertain, next.corrected, next.history, next.options, next.lost].join('|');
     if (nextKey === key) {
       if (next.reason !== position.reason) { position.reason = next.reason; draw(); }
       return;
@@ -113,8 +113,8 @@ export function createChess({ onMessage, canvas, onDraw, engine, movetime = 800,
   }
 
   function positionMessage() {
-    const { t, fen, turn, status, uncertain, corrected, history = [], options = [] } = position;
-    return { type: 'position', positionId, t, fen, turn, status, mode, history, options, uncertain, corrected };
+    const { t, fen, turn, status, uncertain, corrected, history = [], options = [], choices = [], lost = false } = position;
+    return { type: 'position', positionId, t, fen, turn, status, mode, history, options, choices, lost, uncertain, corrected };
   }
 
   function send(message) {
@@ -183,6 +183,13 @@ export function createChess({ onMessage, canvas, onDraw, engine, movetime = 800,
         break;
       case 'playMove': if (!game || !state.playMove(command.uci)) return; break;
       case 'undoMove': if (!game || !state.undoMove()) return; break;
+      case 'chooseOption': if (!game || !state.chooseOption(command.index)) return; break;
+      case 'continueFromBoard': {
+        if (!game) return;
+        const reason = state.continueFromBoard();
+        if (reason) { note = reason; draw(); return; }
+        break;
+      }
       case 'setTurn': state.setTurn(command.turn); break;
       case 'setPiece':
         if (state.setPiece(command.square, command.piece) === false) {
@@ -225,9 +232,9 @@ export function createChess({ onMessage, canvas, onDraw, engine, movetime = 800,
     }
     else if (hit.type === 'undo') command('undoMove');
     else if (hit.type === 'accept') { state.accept(); update(); }
-    else if (hit.type === 'choice') {
-      for (const uci of position.choices[hit.index]?.ucis ?? []) command('playMove', { uci });
-    } else if (hit.type === 'promotion') command('playMove', { uci: hit.uci });
+    else if (hit.type === 'choice') command('chooseOption', { index: hit.index });
+    else if (hit.type === 'continue') command('continueFromBoard');
+    else if (hit.type === 'promotion') command('playMove', { uci: hit.uci });
     else {
       const square = selected;
       selected = null;

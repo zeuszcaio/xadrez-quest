@@ -39,9 +39,14 @@ function buttons(view) {
     for (const b of PALETTE) list.push({ ...b, label: '', action: { type: 'piece', piece: b.piece }, color: '#8b929c' });
     add('Vazia', { type: 'piece', piece: null }, SIDE.x, 868, mode === 'game' ? SIDE.w : 160, 72);
     if (mode !== 'game') add('Desfazer', { type: 'unset' }, SIDE.x + 168, 868, 160, 72);
-  } else if (position.choices?.length) {
-    position.choices.slice(0, 10).forEach((choice, index) => add(sanPt(choice.san), { type: 'choice', index },
-      SIDE.x + (index % 2) * 168, 604 + Math.floor(index / 2) * 72, 160, 64, '#7a5a00'));
+  } else if (position.lost || position.choices?.length) {
+    if (position.lost) add('Continuar daqui', { type: 'continue' }, SIDE.x, 506, SIDE.w, 56, '#2f6feb');
+    const choices = position.choices ?? [];
+    // Sequências são compridas: uma por linha.
+    const wide = choices.some((c) => c.san.includes(' '));
+    choices.slice(0, wide ? 5 : 10).forEach((choice, index) => add(choice.san.split(' ').map(sanPt).join(' '),
+      { type: 'choice', index }, SIDE.x + (wide ? 0 : (index % 2) * 168),
+      604 + Math.floor(index / (wide ? 1 : 2)) * 68, wide ? SIDE.w : 160, 60, '#7a5a00'));
   } else if (view.promotion) {
     [['q', 'Dama'], ['r', 'Torre'], ['b', 'Bispo'], ['n', 'Cavalo']].forEach(([letter, name], i) => add(
       name, { type: 'promotion', uci: view.promotion.slice(0, 4) + letter },
@@ -108,7 +113,8 @@ export function drawPanel(ctx, view) {
   ctx.font = '24px system-ui, sans-serif';
   ctx.fillStyle = '#e8eaed';
   if (selected) ctx.fillText(`O que há em ${selected}?`, SIDE.x, 532);
-  else if (position.choices?.length) ctx.fillText('Escolha o lance:', SIDE.x, 564);
+  else if (position.choices?.length) ctx.fillText(position.lost ? 'Ou escolha o que houve:' : 'Escolha o lance:', SIDE.x, 572);
+  else if (position.lost) wrap(ctx, 'Ou desfaça, ou toque uma casa para corrigir.', SIDE.x, 578, SIDE.w, 30);
   else if (view.promotion) ctx.fillText('Promoveu para:', SIDE.x, 564);
   else {
     const help = view.mode === 'game'
