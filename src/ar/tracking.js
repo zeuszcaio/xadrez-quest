@@ -110,6 +110,15 @@ export function createTracking({ onFit } = {}) {
       poses.clear();
     },
 
+    /** Ajuste à mão da altura do desenho, em metros (cantos tocados acima ou abaixo do plano). */
+    nudge(dy) {
+      if (!calibration) return;
+      touched.y += dy;
+      calibration.state.board.y += dy;
+      this.event(`altura ajustada à mão: ${dy > 0 ? '+' : ''}${Math.round(dy * 1000)} mm`);
+      onFit?.();
+    },
+
     setAnchor(status, position) {
       anchor = status;
       place = position ?? place;

@@ -98,6 +98,7 @@ function calibratedLines() {
   return [
     first,
     `Alinhamento: parado ${cases(summary.parado)}, em movimento ${cases(summary.movimento)}, ao voltar ${cases(summary.volta)}`,
+    'Se o contorno desliza quando você se inclina, use "Descer" ou "Subir".',
     calibration.trusted ? 'Ajuste pronto.' : `Ajustando: olhe o tabuleiro de ângulos diferentes (${calibration.fitted} amostras).`,
   ];
 }
@@ -106,6 +107,8 @@ function buttons() {
   if (session && (tracking.calibrated || session.board.marking)) {
     return [
       { id: 'board', label: session.board.marking ? 'Cancelar' : 'Recalibrar tabuleiro' },
+      { id: 'up', label: 'Subir contorno' },
+      { id: 'down', label: 'Descer contorno' },
       { id: 'pause', label: paused ? 'Retomar leitura' : 'Pausar leitura', active: paused },
       { id: 'report', label: 'Copiar relatório' },
       { id: 'resolution', label: $('resolucao').value.replace('x', '×') },
@@ -180,6 +183,8 @@ async function onButton(id) {
     session.board.toggleMarking();
     confirmSide = false;
   }
+  if (id === 'up') tracking.nudge(0.004);
+  if (id === 'down') tracking.nudge(-0.004);
   if (id === 'report') {
     showReport();
     note = await navigator.clipboard?.writeText($('relatorio').value).then(() => 'Relatório copiado.', () => null)
