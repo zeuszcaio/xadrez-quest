@@ -1,0 +1,102 @@
+// O que vale a pena ler num quadro (interfaces v5): só se descarta o que está borrado de
+// verdade ou quase todo coberto. Cabeça em movimento, sozinha, não descarta.
+import { applyH } from './homography.js';
+import { sample } from './image.js';
+
+const CHANGE = 22; // níveis de cinza que uma casa muda quando algo passa por cima
+
+/** Cinza em volta do centro (onde fica a peça) e nos quatro cantos (onde o tabuleiro aparece). */
+export function readCells(gray, h) {
+  const cells = [];
+  for (let c = 0; c < 64; c++) {
+    const i = c % 8, j = c >> 3;
+    let center = 0;
+    for (const u of [0.25, 0.5, 0.75]) for (const v of [0.25, 0.5, 0.75]) center += sample(gray, ...applyH(h, [i + u, j + v])) / 9;
+    const corners = [[0.11, 0.11], [0.89, 0.11], [0.11, 0.89], [0.89, 0.89]]
+      .map(([u, v]) => sample(gray, ...applyH(h, [i + u, j + v])));
+    cells.push({ i, j, light: (i + j) % 2 === 0, center, corners });
+  }
+  const mid = (c) => c.corners.slice().sort((a, b) => a - b).slice(1, 3).reduce((s, v) => s + v / 2, 0);
+  const median = (light) => cells.filter((c) => c.light === light).map(mid).sort((a, b) => a - b)[16];
+  const light = median(true), dark = median(false);
+  const threshold = (light + dark) / 2, margin = 0.15 * (light - dark);
+  for (const c of cells) {
+    c.seen = c.corners.filter((v) => (c.light ? v > threshold + margin : v < threshold - margin)).length;
+  }
+  return { cells, contrast: light - dark };
+}
+
+/**
+ * Casas cobertas (índices 0 = a8): não se vê o fundo em pelo menos 3 cantos e, havendo
+ * referência, a casa mudou. Uma peça parada ou recém-movida deixa os cantos à mostra.
+ */
+export function occludedCells({ cells }, reference) {
+  let changed = () => true;
+  if (reference) {
+    const diff = cells.map((c, k) => c.center - reference[k]);
+    const exposure = diff.slice().sort((a, b) => a - b)[32];
+    changed = (k) => Math.abs(diff[k] - exposure) >= CHANGE;
+  }
+  const hidden = cells.map((c, k) => c.seen <= 1 && changed(k));
+  const around = (k) => [k - 8, k + 8, k % 8 ? k - 1 : -1, k % 8 < 7 ? k + 1 : -1].filter((n) => n >= 0 && n < 64);
+  if (!reference) {
+    // sem referência, uma peça grande pode esconder os cantos de uma casa solta: só manchas contam
+    const size = (start, seen) => { seen.add(start); for (const n of around(start)) if (hidden[n] && !seen.has(n)) size(n, seen); return seen.size; };
+    return cells.map((c, k) => k).filter((k) => hidden[k] && size(k, new Set()) >= 3);
+  }
+  // a borda da mão cobre casas só em parte: as vizinhas que também mudaram vão junto
+  return cells.map((c, k) => k).filter((k) => hidden[k] || (changed(k) && cells[k].seen <= 2
+    && around(k).some((n) => hidden[n])));
+}
+
+export const squareName = (k) => 'abcdefgh'[k % 8] + (8 - (k >> 3));
+
+/**
+ * Largura, em pixels, da passagem entre uma casa clara e uma escura, na direção pior
+ * (o borrão de movimento só alarga as bordas atravessadas por ele).
+ */
+export function blurWidth(gray, h, contrast) {
+  const width = (flip) => {
+    const steps = [];
+    for (let j = 0; j < 8; j++) for (let i = 1; i < 8; i++) {
+      const [a, b] = [[i - 0.4, j + 0.15], [i + 0.4, j + 0.15]].map(([u, v]) => applyH(h, flip ? [v, u] : [u, v]));
+      const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const n = Math.max(4, Math.round(length));
+      let best = 0, prev = sample(gray, ...a);
+      for (let k = 1; k <= n; k++) {
+        const v = sample(gray, a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n);
+        best = Math.max(best, Math.abs(v - prev) / (length / n));
+        prev = v;
+      }
+      steps.push(best);
+    }
+    steps.sort((x, y) => x - y);
+    // terço de cima: ignora as bordas escondidas por peças
+    return contrast / Math.max(1e-3, steps[Math.floor(steps.length * 0.65)]);
+  };
+  return Math.max(width(false), width(true));
+}
+
+const BLUR = 0.14;      // borda mais larga que isto (em casas) é borrão de verdade
+const FADE = 0.55;      // contraste abaixo desta fração do normal: borrão forte
+const COVERED = 40;     // casas cobertas acima disto: não sobra o que ler
+
+/** Avalia cada quadro alinhado: casas cobertas e se vale a pena ler. */
+export function createQuality() {
+  let reference = null, contrast = 0;
+
+  return {
+    reset() { reference = null; contrast = 0; },
+    update(gray, h, side) {
+      const read = readCells(gray, h);
+      const occluded = occludedCells(read, reference);
+      // a luz muda: o contraste "normal" cede devagar
+      contrast = Math.max(read.contrast, contrast * 0.97);
+      const sharp = read.contrast >= Math.max(15, FADE * contrast)
+        && blurWidth(gray, h, read.contrast) <= BLUR * side;
+      const stable = sharp && occluded.length <= COVERED;
+      if (stable && !occluded.length) reference = read.cells.map((c) => c.center);
+      return { stable, occluded: occluded.map(squareName) };
+    },
+  };
+}
