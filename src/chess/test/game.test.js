@@ -195,6 +195,12 @@ test('pelas mensagens e pelo painel: dica, lance detectado, toque e voltar', asy
   await see('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR');
   assert.equal(sent[0].type, 'clearHint');
   assert.deepEqual(chess.position.history, ['e4']);
+  // Vez do adversário: não calcula.
+  assert.equal(chess.hint, null);
+  assert.equal(sent[0].reason, 'opponent');
+  assert.equal(asked.length, 1);
+  chess.handle({ type: 'command', t: 0, name: 'setSide', side: 'b' });
+  assert.equal(chess.position.mySide, 'b');
   assert.match(asked.at(-1), / b KQkq /);
   const tap = (square) => {
     const [x, y] = squareXY(squareIndex(square), false);

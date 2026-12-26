@@ -10,6 +10,7 @@ import { PANEL_HEIGHT, PANEL_WIDTH, drawPanel, hitTest } from './panel.js';
 export { PANEL_WIDTH, PANEL_HEIGHT, ENGINE_URL };
 
 export const SAVE_KEY = 'xadrez-quest:partida';
+export const SIDE_KEY = 'xadrez-quest:lado';
 
 // O acesso ao localStorage pode lançar erro (cookies bloqueados); no Node ele não existe.
 function defaultStorage() {
@@ -32,7 +33,7 @@ function defaultStorage() {
  * @param {Storage|null} [options.storage] onde a partida é salva (padrão: localStorage; null = não salvar)
  * @param {object} [options.tracker] ajustes da confirmação (ver game.js e tracker.js)
  */
-export function createChess({ onMessage, canvas, onDraw, engine, movetime = 800, mode = 'game', tracker, storage = defaultStorage() } = {}) {
+export function createChess({ onMessage, canvas, onDraw, engine, movetime = 1500, mode = 'game', side = 'w', tracker, storage = defaultStorage() } = {}) {
   engine ??= new Engine();
   let state = mode === 'free' ? new Tracker(tracker) : new GameTracker(tracker);
   if (canvas) Object.assign(canvas, { width: PANEL_WIDTH, height: PANEL_HEIGHT });
@@ -44,6 +45,11 @@ export function createChess({ onMessage, canvas, onDraw, engine, movetime = 800,
   let note = '';
   let selected = null;
   let flipped = false;
+  let mySide = side; // só na vez deste lado há dica
+  try {
+    const saved = storage?.getItem(SIDE_KEY);
+    if (saved === 'w' || saved === 'b') mySide = saved;
+  } catch { /* armazenamento bloqueado: vale o padrão */ }
   let key = '';
   let confirmNew = false; // "Nova partida" apaga a salva: pede um segundo toque
   let stored = '';
@@ -101,10 +107,13 @@ export function createChess({ onMessage, canvas, onDraw, engine, movetime = 800,
     engine.cancel();
     hint = null;
     const over = !next.problem && next.turn ? gameOver(next.fen) : null;
-    send({ type: 'clearHint', positionId, reason: over ? 'gameOver' : next.problem ?? (next.turn ? 'changed' : 'noTurn') });
+    const waiting = mode === 'game' && !next.problem && next.turn !== mySide;
+    send({ type: 'clearHint', positionId,
+      reason: over ? 'gameOver' : next.problem ?? (!next.turn ? 'noTurn' : waiting ? 'opponent' : 'changed') });
     send(positionMessage());
     note = '';
     if (over) note = over === 'mate' ? 'Xeque-mate.' : 'Empate por afogamento.';
+    else if (waiting) note = 'Vez do adversário.';
     else if (!next.problem) {
       if (next.turn) analyze(positionId, next.fen);
       else note = 'Diga de quem é a vez.';
@@ -114,7 +123,7 @@ export function createChess({ onMessage, canvas, onDraw, engine, movetime = 800,
 
   function positionMessage() {
     const { t, fen, turn, status, uncertain, corrected, history = [], options = [], choices = [], lost = false } = position;
-    return { type: 'position', positionId, t, fen, turn, status, mode, history, options, choices, lost, uncertain, corrected };
+    return { type: 'position', positionId, t, fen, turn, status, mode, mySide, history, options, choices, lost, uncertain, corrected };
   }
 
   function send(message) {
@@ -144,7 +153,7 @@ export function createChess({ onMessage, canvas, onDraw, engine, movetime = 800,
     const targets = playing && selected ? destinations(position.fen, selected) : [];
     const last = playing ? state.stack.at(-1).uci : null;
     return {
-      mode, position, hint, selected, targets, flipped, confirmNew,
+      mode, position, hint, selected, targets, flipped, confirmNew, mySide,
       message: position.reason ?? note,
       canUndo: playing && state.stack.length > 1,
       promotion: last?.length === 5 ? last : null,
@@ -190,6 +199,15 @@ export function createChess({ onMessage, canvas, onDraw, engine, movetime = 800,
         if (reason) { note = reason; draw(); return; }
         break;
       }
+      case 'setSide':
+        if (!game || (command.side !== 'w' && command.side !== 'b') || command.side === mySide) return;
+        mySide = command.side;
+        try {
+          storage?.setItem(SIDE_KEY, mySide);
+        } catch { /* sem armazenamento: vale até recarregar */ }
+        key = '';
+        position = null;
+        break;
       case 'setTurn': state.setTurn(command.turn); break;
       case 'setPiece':
         if (state.setPiece(command.square, command.piece) === false) {
@@ -223,6 +241,7 @@ export function createChess({ onMessage, canvas, onDraw, engine, movetime = 800,
       flipped = !flipped;
       persist();
     }
+    else if (hit.type === 'side') command('setSide', { side: hit.side });
     else if (hit.type === 'turn') command('setTurn', { turn: hit.turn });
     else if (hit.type === 'clear') {
       for (const square of position.corrected) command('clearPiece', { square });
