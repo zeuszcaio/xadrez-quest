@@ -7,7 +7,8 @@ const STORAGE = 'xq-paineis';
 
 // Posições no referencial de quem abre a sessão: x para a direita, z para trás, y = altura.
 // Com o chão conhecido, y é medido do chão; sem ele, a partir dos olhos.
-const DEFAULT_FLOOR = [{ x: -0.42, y: 0.95, z: -0.6 }, { x: 0.42, y: 0.95, z: -0.6 }];
+// Nunca acima da mesa (0,95 m) nem perto do rosto: quem joga sentado no chão tem os olhos a 1 m.
+const floorDefault = (eyes) => [-0.42, 0.42].map((x) => ({ x, y: Math.max(0.3, Math.min(0.95, eyes - 0.4)), z: -0.6 }));
 const DEFAULT_EYES = [{ x: -0.42, y: -0.45, z: -0.6 }, { x: 0.42, y: -0.45, z: -0.6 }];
 
 function saved(key) {
@@ -66,7 +67,7 @@ export function createPanels({ scene, panels, floor }) {
       if (Math.hypot(forward.x, forward.z) < 0.1) return false;
       base = { x: eyes.x, y: eyes.y, z: eyes.z, yaw: Math.atan2(-forward.x, -forward.z) };
       if (reset) localStorage.removeItem(key);
-      const layout = saved(key) ?? (floor ? DEFAULT_FLOOR : DEFAULT_EYES);
+      const layout = saved(key) ?? (floor ? floorDefault(eyes.y) : DEFAULT_EYES);
       items.forEach((item, i) => {
         item.mesh.position.copy(toWorld(layout[i]));
         face(item.mesh, eyes);
