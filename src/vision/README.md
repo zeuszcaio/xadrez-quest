@@ -21,6 +21,9 @@ const vision = new Worker('src/vision/worker.js', { type: 'module' });
 
 Medido nas 9 fotos reais com mão **desenhada** (um tom liso) e alinhamento tremido de propósito: a mão foi vista e a saída avisada em 9 de 9; alarmes falsos em 180 quadros sem mão: 0 com erro de 0,03, 0,07 e 0,12 casa. Custo: cerca de 3 ms por quadro num computador. A ponta da mão pode ficar uma casa de fora. Não testado com mão de verdade.
 
+## Vista de ângulo
+Calibrado de frente, em simulação (507 quadros, `revisao/regressao/angulos.py`, um quadro isolado), o contorno escorregava uma fileira para a moldura do tabuleiro a 10–30° para um lado (até 19,5 casas erradas por quadro). Com a correção: até 0,4 casa errada por quadro a ±30° para os lados, três luzes. Olhando 20° mais baixo que na calibração ainda há 1 a 1,6 casa errada por quadro, e a 30° mais baixo a leitura falha.
+
 ## Medições
 Nada disto foi testado rodando no óculos. Os tempos são de um computador; no Quest devem ser várias vezes maiores.
 

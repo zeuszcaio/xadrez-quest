@@ -5,6 +5,7 @@ import { sample } from './image.js';
 
 const SMALL = 8;
 export const MIN_EDGE = 0.75;
+const SOLID = 0.375; // casas inequívocas que cada fileira de fora precisa ter
 // (pior das quatro fileiras de fora, numa escala de 0 a 1)
 
 function shrink({ width, height, data }) {
@@ -80,9 +81,15 @@ export function edgeScore(gray, h, detail = false) {
   // Basta metade das amostras: uma peça (a sua ou a da frente) pode cobrir parte da casa.
   // A margem faz a mesa, de tom intermediário, não passar nem por clara nem por escura.
   const mid = (light + dark) / 2, margin = 0.15 * (light - dark);
-  const ok = (c) => c.v.filter((v) => (c.light ? v > mid + margin : v < mid - margin)).length >= 2;
+  const count = (c, light) => c.v.filter((v) => (light ? v > mid + margin : v < mid - margin)).length;
+  const ok = (c) => count(c, c.light) >= 2;
+  // Numa casa de verdade os tons certos costumam ganhar dos opostos. A moldura com um filete
+  // escuro dá metade de cada tom em toda "casa" e passaria por uma nona fileira: aí ela reprova.
+  const clear = (c) => ok(c) && count(c, c.light) > count(c, !c.light);
   const edges = [(c) => c.i === 0, (c) => c.i === 7, (c) => c.j === 0, (c) => c.j === 7];
-  const min = Math.min(...edges.map((edge) => cells.filter((c) => edge(c) && ok(c)).length / 8));
+  const worst = (test) => Math.min(...edges.map((edge) => cells.filter((c) => edge(c) && test(c)).length / 8));
+  const solid = worst(clear);
+  const min = solid >= SOLID ? worst(ok) : solid;
   return detail ? { min, total: cells.filter(ok).length / 64 } : min;
 }
 

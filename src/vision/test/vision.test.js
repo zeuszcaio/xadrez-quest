@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { scene, render, exposure, cornerError } from '../sim/render.js';
 import { fitH, applyH, BOARD_CORNERS } from '../homography.js';
 import { createQuality, createHandWatch } from '../stability.js';
+import { edgeScore } from '../lines.js';
 import { createMarkerLocator, defaultLayout } from '../markers.js';
 import { createBoardLocator, orientByWhiteSide } from '../locator.js';
 
@@ -189,4 +190,19 @@ test('mão guia: over enquanto passa, left uma vez com as casas; peça sozinha n
   const left = see([]);
   assert.deepEqual(left, { state: 'left', squares: ['e4', 'e3', 'e2'] });
   assert.equal(see([]).state, 'none');
+});
+
+test('moldura clara com filete escuro não vale como nona fileira', () => {
+  // casas de 50 px de (50,50) a (450,450); embaixo, filete escuro no começo de uma moldura clara
+  const gray = { width: 500, height: 520, data: new Uint8Array(500 * 520).fill(150) };
+  for (let y = 0; y < 520; y++) for (let x = 0; x < 500; x++) {
+    const i = Math.floor(x / 50) - 1, j = Math.floor(y / 50) - 1;
+    if (i >= 0 && i < 8 && j >= 0 && j < 8) gray.data[y * 500 + x] = (i + j) % 2 ? 60 : 200;
+    else if (y >= 450 && y < 500 && x >= 50 && x < 450) gray.data[y * 500 + x] = y < 464 ? 60 : 200;
+  }
+  const at = (x, y) => fitH(BOARD_CORNERS, [[x, y], [x + 400, y], [x + 400, y + 400], [x, y + 400]]);
+  assert.equal(edgeScore(gray, at(50, 50)), 1);
+  // uma fileira abaixo (e uma coluna ao lado, para a8 continuar clara) inclui a moldura
+  const shifted = at(100, 100);
+  assert.ok(edgeScore(gray, shifted) < 0.75);
 });
