@@ -17,7 +17,7 @@ O modelo publicado (`src/model/pieces-synthetic.onnx`) não serve para uso real.
 ```sh
 pip install -r ml/requirements.txt
 python ml/make_data.py                              # ~10 min, ~9 GB
-python ml/train.py --classes 3 --boards 2500 --epochs 6   # ~6 min em 4 núcleos
+python ml/train.py --classes 3 --boards 2500 --epochs 6   # ~9 min em 4 núcleos
 python ml/evaluate.py
 node --test src/model/test/*.test.js
 python ml/tests/make_frame.py /tmp/quadro.jpg /tmp/quadro.json
@@ -29,18 +29,24 @@ node src/model/test/browser.mjs /tmp/quadro.jpg /tmp/quadro.json vendor   # prec
 
 ## Resultado em 2026-12-26, casas erradas de 64 (vazia, branca ou preta)
 
-| Leitura | 9 fotos reais | Lances simulados (câmera nova a cada lance) |
+Classificador treinado com borrão de movimento em metade dos recortes; a leitura em uso soma
+classificador (0,6) e calibração (0,4).
+
+| Medida | Antes | Agora |
 |---|---|---|
-| Modelo de 13 tipos (antigo), reduzido a cor | 4,6 | não medido |
-| Classificador de cor | 0,22 | 0,047 |
-| Só calibração | 0 | muito pior (câmera muda demais) |
-| Os dois (em uso) | 0,11 | 0,021 |
+| 9 fotos reais, leitura em uso | 0,11 | 0,00 |
+| Lances simulados (câmera nova a cada lance) | 0,021 | 0,042 |
+| Casas que mudaram, lidas certo | 379/380 | 379/380 |
+| Classificador, fotos com borrão de 15 px | 0,83 | 0,00 |
+| Classificador, fotos com borrão de 21 px | 3,6 | 0,33 |
+| Aparência bem diferente da treinada (sintético) | 1,06 | 3,22 |
+
+Limites para quem manda os cantos (quadro de 1280 px, casa de 35 a 46 px): borrão até metade de
+uma casa (~20 px) ainda lê bem; a partir de ~29 px não. Erro nos cantos até 0,1 casa não muda a
+leitura; com 0,2 casa já erra ~2 casas.
 
 Ressalvas: as 9 fotos são quase a mesma posição, sem lances; o gerador `set` foi desenhado
-olhando para elas e o peso 0,4 foi escolhido nestas mesmas medidas, então os números reais são
-otimistas. Os lances foram medidos só em imagens sintéticas (379 de 380 casas que mudaram lidas
-certo, com a posição anterior confirmada). Nada foi medido com os cantos automáticos, com mão na
-frente ou rodando no Quest.
+olhando para elas. Borrão e erro de canto foram simulados. Nada foi medido no Quest.
 
 ## Licenças
 

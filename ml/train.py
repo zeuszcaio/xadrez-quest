@@ -43,10 +43,20 @@ def load(data, name, classes=13, boards=0):
     return x[:n], y[:n]
 
 
+def motion_blur(rgb):
+    """Borrão de cabeça em movimento: média em linha, horizontal ou vertical, até 25 pixels."""
+    length = 2 * int(torch.randint(1, 13, ())) + 1
+    pad = length // 2
+    kernel, padding = ((1, length), (pad, pad, 0, 0)) if torch.rand(()) < 0.5 else ((length, 1), (0, 0, pad, pad))
+    return nn.functional.avg_pool2d(nn.functional.pad(rgb, padding, mode="replicate"), kernel, 1)
+
+
 def augment(x):
     n = x.shape[0]
     rgb = x[:, :3] * (0.7 + 0.6 * torch.rand(n, 1, 1, 1)) * (0.85 + 0.3 * torch.rand(n, 3, 1, 1))
     rgb = (rgb + 0.15 * torch.rand(n, 1, 1, 1) - 0.075).clamp(0, 1)
+    blurred = int(n * 0.5)  # metade do lote, já embaralhado
+    rgb[:blurred] = motion_blur(rgb[:blurred])
     dy, dx = torch.randint(-4, 5, (2,)).tolist()
     return torch.roll(torch.cat([rgb, x[:, 3:]], 1), (dy, dx), (2, 3))
 
@@ -87,7 +97,9 @@ if __name__ == "__main__":
         total = 0.0
         for s in range(len(y) // batch):
             idx = perm[s * batch:(s + 1) * batch].numpy()
-            idx.sort()
+            idx.sort()  # leitura do disco em ordem; reembaralha depois
+            mix = torch.randperm(batch)
+            idx = idx[mix.numpy()]
             xb = augment(torch.from_numpy(x[idx]).float() / 255)
             loss = nn.functional.cross_entropy(net(xb), y[idx])
             opt.zero_grad(); loss.backward(); opt.step(); sched.step()

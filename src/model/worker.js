@@ -12,7 +12,6 @@ import * as ort from '../../vendor/ort/ort.webgpu.min.mjs';
 import { boardTensor, TENSOR_SHAPE } from './preprocess.js';
 import { boardReading } from './reading.js';
 import { createColorReader, orientCorners } from './color-reader.js';
-import { loadCalibration, saveCalibration } from './calibration-store.js';
 import { createFrameSlot } from './frame-slot.js';
 
 ort.env.wasm.wasmPaths = new URL('../../vendor/ort/', import.meta.url).href;
@@ -29,6 +28,33 @@ session.then(
 
 const tensor = new Float32Array(TENSOR_SHAPE.reduce((a, b) => a * b));
 let canvas = null;
+// Guarda a calibração de cor no IndexedDB (o Worker não tem localStorage). Se o navegador
+// não deixar, a leitura segue sem guardar.
+const DB = 'xq-model';
+const STORE = 'color';
+const VERSION = 1; // mude se o formato da calibração mudar
+
+function open() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB, VERSION);
+    request.onupgradeneeded = () => request.result.createObjectStore(STORE);
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function run(mode, action) {
+  const db = await open();
+  return new Promise((resolve, reject) => {
+    const request = action(db.transaction(STORE, mode).objectStore(STORE));
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  }).finally(() => db.close());
+}
+
+const loadCalibration = () => run('readonly', (s) => s.get('last')).then((v) => v ?? null, () => null);
+const saveCalibration = (calibration) => run('readwrite', (s) => s.put(calibration, 'last')).catch(() => {});
+
 // A calibração de cor fica guardada no óculos: retomar a partida não pede outra.
 const reader = createColorReader({ save: saveCalibration });
 loadCalibration().then((saved) => reader.restore(saved));
