@@ -1,0 +1,310 @@
+// Página do treinador: liga câmera, Visão, Modelo e Xadrez e repassa as mensagens.
+import { Camera } from '../../camera.js';
+import { createChess } from '../chess/index.js';
+import { createCameraPanel } from './camera-panel.js';
+import { createPipeline } from './pipeline.js';
+import { createTracking } from './tracking.js';
+
+const $ = (id) => document.getElementById(id);
+const camera = new Camera($('video'));
+const tracking = createTracking({ onFit: () => session?.board.save() });
+let reseeded = 0; // última vez que a Visão foi reposicionada pela calibração
+
+let chessVersion = 0;
+let cameraVersion = 0;
+const chessCanvas = $('xadrez');
+let position = null;   // última Position do Xadrez
+let reference = null;  // última Position confirmada, repassada ao Modelo
+let hint = null;       // MoveHint em vigor, para a seta sobre o tabuleiro
+let hintPositionId = 0; // dicas mais antigas que o último positionId visto são ignoradas
+let calibrating = true; // até a primeira leitura de uma partida nova
+let pipeline = null;
+const chess = createChess({
+  canvas: chessCanvas,
+  onDraw: () => { chessVersion++; },
+  onMessage(message) {
+    if (message.type === 'moveHint' || message.type === 'clearHint') {
+      if (message.positionId < hintPositionId) return;
+      hintPositionId = message.positionId;
+      hint = message.type === 'moveHint' ? message : null;
+      return;
+    }
+    if (message.type !== 'position') return;
+    position = message;
+    if (message.mode !== 'game') return;
+    // No início a partida só vira "confirmed" depois de vista, e o Modelo só lê depois de
+    // calibrar: a posição inicial conhecida vai como confirmada (interfaces v4.1, startGame).
+    const start = !message.history.length;
+    if (!start && message.status !== 'confirmed') return;
+    // Repetir a mesma posição faria o Modelo recalibrar à toa.
+    if (reference && reference.fen === message.fen && reference.history.length === message.history.length) return;
+    if (start) calibrating = true;
+    reference = { ...message, status: 'confirmed' };
+    pipeline?.position(reference);
+  },
+});
+
+let session = null;
+let quad = null;       // cantos atuais, em pixels do quadro
+let oriented = false;
+let confirmSide = false; // lado das brancas descoberto pela leitura: falta o usuário confirmar
+let lastFrameId = 0;
+let seen = null; // último quadro em que o tabuleiro apareceu: { quad, oriented, frameId }
+let paused = false;
+let stable = true;
+let modelStatus = 'carregando';
+let readingMs = null;
+let note = '';
+
+const RESUMING = 'Partida retomada: olhe o tabuleiro para conferir.';
+const command = (name, data = {}) => ({ type: 'command', t: performance.now(), name, ...data });
+
+function lines() {
+  if (note) return [note];
+  if (!camera.stream) return ['Abra a câmera para começar.'];
+  if (session && (tracking.calibrated || session.board.marking)) return calibratedLines();
+  const first = confirmSide ? 'As brancas estão na borda marcada "BRANCAS"? Toque em "Confirmar" ou em "Girar lados".'
+    : paused ? 'Leitura pausada: arrume as peças e toque em "Retomar leitura".'
+    : !quad ? 'Aponte para o tabuleiro inteiro. Se ele não for achado, toque em "Marcar cantos".'
+      : !oriented ? 'Aqui na imagem, toque na borda rosa do tabuleiro onde estão as peças brancas.'
+        : !stable ? 'Esperando: tabuleiro em movimento ou coberto.'
+          : calibrating ? (position?.history?.length ? RESUMING : 'Calibrando as cores: posição inicial, sem a mão na frente e cabeça parada.')
+          : position?.options?.length ? 'Não sei qual foi o lance. Escolha no diagrama.'
+            : 'Faça um lance e olhe para o tabuleiro.';
+  const ms = readingMs ? ` (${Math.round(readingMs.preprocess + readingMs.inference)} ms por leitura)` : '';
+  return [
+    // Antes de haver calibração, o motivo de os 4 toques terem sido recusados aparece aqui.
+    session?.board.message() || first,
+    `Leitura de cor: ${modelStatus}${ms}.`,
+    `Câmera: ${camera.width}×${camera.height}, ${camera.fps.toFixed(0)} FPS`,
+  ];
+}
+
+// Com o tabuleiro calibrado no AR não há mais lado a perguntar nem cabeça parada a pedir.
+function calibratedLines() {
+  const marking = session?.board.message();
+  if (marking) return [marking];
+  const summary = tracking.summary();
+  const cases = (v) => (v === null ? '-' : `${v.toFixed(2)} casa`);
+  const first = !session.board.tracked ? 'Procurando o lugar do tabuleiro…'
+    : tracking.moved ? 'O tabuleiro parece ter saído do lugar. Toque em "Recalibrar tabuleiro".'
+      : paused ? 'Leitura pausada: arrume as peças e toque em "Retomar leitura".'
+        : position?.options?.length ? 'Não sei qual foi o lance. Escolha no diagrama.'
+          : calibrating ? (position?.history?.length ? RESUMING : 'Calibrando as cores: deixe a posição inicial à vista.')
+            : 'Faça um lance.';
+  const { calibration } = tracking;
+  return [
+    first,
+    `Alinhamento: parado ${cases(summary.parado)}, em movimento ${cases(summary.movimento)}, ao voltar ${cases(summary.volta)}`,
+    calibration.trusted ? 'Ajuste pronto.' : `Ajustando: olhe o tabuleiro de ângulos diferentes (${calibration.fitted} amostras).`,
+  ];
+}
+
+function buttons() {
+  if (session && (tracking.calibrated || session.board.marking)) {
+    return [
+      { id: 'board', label: session.board.marking ? 'Cancelar' : 'Recalibrar tabuleiro' },
+      { id: 'pause', label: paused ? 'Retomar leitura' : 'Pausar leitura', active: paused },
+      { id: 'report', label: 'Copiar relatório' },
+      { id: 'resolution', label: $('resolucao').value.replace('x', '×') },
+      { id: 'exit', label: 'Sair do AR' },
+    ];
+  }
+  return [
+    ...(session ? [{ id: 'board', label: 'Calibrar tabuleiro', active: true }] : []),
+    { id: 'mark', label: cameraPanel.marking ? 'Cancelar' : 'Marcar cantos' },
+    ...(confirmSide ? [{ id: 'confirm', label: 'Confirmar', active: true }] : []),
+    ...(oriented && !position?.history?.length ? [{ id: 'flip', label: 'Girar lados' }] : []),
+    { id: 'pause', label: paused ? 'Retomar leitura' : 'Pausar leitura', active: paused },
+    { id: 'recalibrate', label: 'Recalibrar' },
+    { id: 'resolution', label: $('resolucao').value.replace('x', '×') },
+    ...(session ? [{ id: 'exit', label: 'Sair do AR' }] : []),
+  ];
+}
+
+function setWhiteSide(frameId, whiteEdge) {
+  pipeline.command(command('setWhiteSide', { frameId, whiteEdge }));
+  if (reference) pipeline.position(reference);
+}
+
+// Para escolher ou confirmar o lado não é preciso estar olhando para o tabuleiro: se ele
+// saiu da imagem, o painel mostra o último quadro em que apareceu.
+function panelState() {
+  const text = lines();
+  if (tracking.calibrated || session?.board.marking) return { quad, oriented, lines: text };
+  if (quad) return { quad, oriented, choosing: confirmSide || !oriented, lines: text };
+  if (seen && (confirmSide || !seen.oriented)) {
+    return { quad: seen.quad, oriented: seen.oriented || confirmSide, choosing: true, frozen: true, lines: text };
+  }
+  return { quad, oriented, lines: text };
+}
+
+function showReport() {
+  $('relatorio').hidden = false;
+  $('relatorio').value = tracking.report();
+}
+
+const cameraPanel = createCameraPanel({
+  camera,
+  getState: panelState,
+  getButtons: buttons,
+  onButton,
+  onCorners(frameId, corners) {
+    quad = corners;
+    oriented = true;
+    paused = false;
+    pipeline.command(command('setCorners', { frameId, corners }));
+    if (reference) pipeline.position(reference); // cantos novos: a referência é alinhada de novo
+  },
+  onWhiteSide(whiteEdge) {
+    confirmSide = false; // tocado pelo próprio usuário
+    setWhiteSide(seen?.frameId ?? lastFrameId, whiteEdge);
+  },
+});
+
+function forgetCorners() {
+  quad = null;
+  oriented = false;
+  confirmSide = false;
+  seen = null;
+  pipeline?.command(command('recalibrate', { target: 'image' }));
+}
+
+async function onButton(id) {
+  note = '';
+  if (id === 'board') {
+    session.board.toggleMarking();
+    confirmSide = false;
+  }
+  if (id === 'report') {
+    showReport();
+    note = await navigator.clipboard?.writeText($('relatorio').value).then(() => 'Relatório copiado.', () => null)
+      ?? 'Não deu para copiar aqui: o relatório está na página, fora do AR.';
+    setTimeout(() => { note = ''; }, 4000);
+  }
+  if (id === 'mark') await cameraPanel.startMarking(lastFrameId);
+  if (id === 'pause') paused = !paused;
+  if (id === 'confirm') confirmSide = false;
+  if (id === 'flip') {
+    // Com o tabuleiro orientado, o lado 0 (a8-h8) é o oposto ao das brancas.
+    setWhiteSide(lastFrameId, 0);
+    confirmSide = false;
+  }
+  if (id === 'recalibrate') forgetCorners();
+  if (id === 'resolution') {
+    const select = $('resolucao');
+    select.selectedIndex = (select.selectedIndex + 1) % select.options.length;
+    await openCamera();
+  }
+  if (id === 'exit') session?.end();
+  redraw();
+}
+
+async function openCamera() {
+  const [width, height] = $('resolucao').value.split('x').map(Number);
+  try {
+    note = '';
+    forgetCorners(); // cantos são de um quadro de outro tamanho ou câmera
+    await camera.open({ width, height });
+    const passthrough = Camera.pickPassthrough(await Camera.list());
+    if (passthrough && camera.track.getSettings().deviceId !== passthrough.deviceId) {
+      await camera.open({ deviceId: passthrough.deviceId, width, height });
+    }
+    if (!passthrough) note = 'Sem câmera traseira: ligue "Câmeras do headset" nas configurações do navegador e recarregue.';
+    pipeline ??= createPipeline({
+      camera,
+      prior: (...frame) => tracking.frame(...frame),
+      onCorners(raw) {
+        const message = tracking.calibrated ? tracking.corners(raw) : raw;
+        // Calibrado não há lado a confirmar (a calibração salva pode chegar depois da sugestão).
+        if (tracking.calibrated) confirmSide = false;
+        // Visão perdida com o ajuste pronto: devolve a ela os cantos previstos.
+        if (tracking.calibration?.trusted && message.source === 'pose' && message.stable
+          && !raw.corners && performance.now() - reseeded > 700) {
+          reseeded = performance.now();
+          pipeline.command(command('setCorners', { frameId: message.frameId, corners: message.corners }));
+        }
+        lastFrameId = message.frameId;
+        quad = message.corners;
+        oriented = message.oriented;
+        stable = message.stable;
+        if (quad) seen = { quad, oriented, frameId: lastFrameId };
+        return message;
+      },
+      // O Modelo descobriu o lado pelas cores. No começo pede confirmação; no meio do jogo aplica.
+      onWhiteSide({ frameId, whiteEdge }) {
+        if (oriented || tracking.calibrated || session?.board.marking) return;
+        confirmSide = !position?.history?.length;
+        setWhiteSide(frameId, whiteEdge);
+      },
+      onReading(message) {
+        if (!paused && !confirmSide) {
+          calibrating = false;
+          chess.handle(message);
+        }
+        readingMs = message.ms;
+      },
+      onStatus(status) { modelStatus = status.model; },
+    });
+    if (reference) pipeline.position(reference);
+    $('ar').disabled = !(await navigator.xr?.isSessionSupported('immersive-ar').catch(() => false));
+  } catch (error) {
+    note = `Erro na câmera: ${error.name}. ${error.message}`;
+  }
+}
+
+function tick() {
+  pipeline?.tick();
+}
+
+let lastDraw = 0;
+function redraw(force = true) {
+  if (!force && performance.now() - lastDraw < 100) return;
+  lastDraw = performance.now();
+  cameraPanel.draw();
+  cameraVersion++;
+  const host = $('camera');
+  host.getContext('2d').drawImage(cameraPanel.canvas, 0, 0);
+}
+
+async function enterAR() {
+  try {
+    const { startXR } = await import('./xr.js');
+    session = await startXR({
+      panels: [
+        { canvas: () => cameraPanel.canvas, select: (x, y) => { cameraPanel.select(x, y); redraw(); }, version: () => cameraVersion },
+        { canvas: () => chessCanvas, select: (x, y) => chess.select(x, y), version: () => chessVersion },
+      ],
+      tracking,
+      getHint: () => hint,
+      onFrame() {
+        tick();
+        redraw(false);
+      },
+      onEnd() {
+        session = null;
+        showReport();
+        $('video').play().catch(() => {});
+      },
+    });
+  } catch (error) {
+    note = `Erro ao entrar em AR: ${error.message}`;
+  }
+}
+
+function click(target, event) {
+  const canvas = event.currentTarget;
+  const box = canvas.getBoundingClientRect();
+  target.select((event.clientX - box.left) * canvas.width / box.width, (event.clientY - box.top) * canvas.height / box.height);
+}
+
+$('abrir').addEventListener('click', openCamera);
+$('ar').addEventListener('click', enterAR);
+$('resolucao').addEventListener('change', () => { if (camera.stream) openCamera(); });
+$('camera').addEventListener('click', (e) => { click(cameraPanel, e); redraw(); });
+chessCanvas.addEventListener('click', (e) => click(chess, e));
+setInterval(() => { if (!session) { tick(); redraw(); } }, 100);
+redraw();
+
+navigator.serviceWorker?.register('./sw.js').catch((error) => console.warn('Sem modo offline', error));
+navigator.storage?.persist?.();
