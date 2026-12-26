@@ -161,9 +161,9 @@ Ela não testa mão sobre o tabuleiro, borrão de movimento, a página nem o AR.
 No óculos, fora da visão de frente, a leitura errou (principalmente peça branca em casa clara).
 O erro na cor não se repetiu fora do óculos: com o contorno certo, não há erros até 30° para os
 lados, nem na simulação nem nas fotos reais a 32°. Os erros só aparecem com o contorno torto
-(0,2 casa ou mais) ou olhando cerca de 30° mais baixo que na calibração. O modelo foi retreinado
-para aguentar melhor esses dois casos (com contorno 0,2 casa fora, a 32° de lado: de 1,6 para
-0,7 casa errada; 30° mais baixo: de 3,3 para 1,3). Falta medir no óculos.
+(0,2 casa ou mais) ou olhando cerca de 30° mais baixo que na calibração. O modelo foi retreinado,
+incluindo peça branca quase da cor da casa clara (30° mais baixo, na simulação: de 5 a 6 para
+cerca de 3 casas erradas; lances com branca pálida: não piora). Falta medir no óculos.
 
 ## Ainda sem teste ou pendente
 

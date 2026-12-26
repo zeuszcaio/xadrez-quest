@@ -17,7 +17,7 @@ O modelo publicado (`src/model/pieces-synthetic.onnx`) não serve para uso real.
 ```sh
 pip install -r ml/requirements.txt
 python ml/make_data.py                              # ~10 min, ~9 GB
-python ml/train.py --classes 3 --boards 2500 --epochs 7   # ~8 min em 4 núcleos
+python ml/train.py --classes 3 --boards 4000 --epochs 9   # ~15 min em 4 núcleos (make_data.py --scale 0.8)
 python ml/evaluate.py
 node --test src/model/test/*.test.js
 python ml/tests/make_frame.py /tmp/quadro.jpg /tmp/quadro.json
@@ -63,5 +63,5 @@ olhando para elas. Borrão e erro de canto foram simulados. Nada foi medido no Q
 Os recortes de treino imitam um contorno torto (cada canto ±0,06 casa mais um deslocamento
 comum de ±0,1) e a câmera varia de 20° a 75° acima da mesa. Em simulação (peças altas,
 calibração de frente a 50°), com o contorno certo não há casas erradas até 30° para os lados;
-olhando 30° mais baixo, cerca de 1 a 2 casas erradas. Com contorno 0,2 casa fora, fotos reais
-a 32° de lado dão 0,7 casa errada (antes 1,6). Nada disso foi medido no óculos.
+olhando 30° mais baixo, cerca de 3 casas erradas (antes 5 a 6). O treino inclui peça branca
+quase da cor da casa clara. Nada disso foi medido no óculos.
