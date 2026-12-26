@@ -1,7 +1,7 @@
 // Guarda tudo em cache na primeira abertura, para funcionar em modo avião.
 // Mude VERSION sempre que algum arquivo mudar.
 // Cada pasta publicada usa um prefixo próprio: não apaga o cache das outras, que dividem a origem.
-const VERSION = 'xqtt-v3';
+const VERSION = 'xqtt-v4';
 const FILES = [
   './', 'index.html',
   'src/ar/app.js',
@@ -16,6 +16,8 @@ const FILES = [
   'src/ar/tracking.js',
   'src/ar/timing.js',
   'src/ar/sound.js',
+  'src/ar/angles.js',
+  'src/ar/diagnostic.js',
   'src/vision/finder.js',
   'src/vision/homography.js',
   'src/vision/image.js',
