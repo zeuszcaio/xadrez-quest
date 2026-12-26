@@ -270,6 +270,7 @@ export function createChess({ onMessage, canvas, onDraw, engine, movetime = 1500
     /** Aceita BoardReading e UserCommand; ignora o resto. */
     handle(message) {
       if (message?.type === 'command') run(message);
+      else if (message?.type === 'boardCorners' && mode === 'game') state.hand(message.hand);
       else if (message?.type === 'boardReading' && state.push(message)) update();
     },
     /** Clique ou raio do controle, em pixels do painel. Devolve true se acertou algo. */

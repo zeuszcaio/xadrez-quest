@@ -135,3 +135,16 @@ test('o FEN enviado ao motor tem vez, roque e en passant certos', () => {
   for (const san of 'Nf3 a6 Be2 a5 O-O'.split(' ')) { chess.move(san); see(chess.fen(), 4); }
   assert.equal(game.fen.split(' ').slice(0, 4).join(' '), chess.fen().split(' ').slice(0, 4).join(' '));
 });
+
+test('mão que passou pelas casas do lance: duas leituras bastam, sem ignorar as outras 62', () => {
+  const { game, see } = table();
+  const e4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR';
+  game.hand({ state: 'left', squares: ['e2', 'e4'] });
+  see(e4, 2);
+  assert.deepEqual(game.history, ['e4']);
+  game.hand({ state: 'left', squares: ['a2'] });          // mão em outro lugar: caminho normal
+  see('rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR', 2);
+  assert.deepEqual(game.history, ['e4']);
+  see('rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR', 2);
+  assert.deepEqual(game.history, ['e4', 'e5']);
+});

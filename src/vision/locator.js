@@ -3,7 +3,7 @@ import { createMarkerLocator } from './markers.js';
 import { createLineTracker, edgeScore, MIN_EDGE } from './lines.js';
 import { fitH, BOARD_CORNERS } from './homography.js';
 import { findBoard } from './finder.js';
-import { createQuality } from './stability.js';
+import { createQuality, createHandWatch } from './stability.js';
 import { toGray } from './image.js';
 
 const HISTORY = 90; // quadros cujos cantos ainda podem ser citados por setWhiteSide
@@ -27,6 +27,7 @@ export function createBoardLocator(options = {}) {
   let tracker = createLineTracker();
   const history = new Map();
   const quality = createQuality();
+  const watch = createHandWatch();
   let prior = null, calibratedByPrior = false;
   let pending = null, last = null, oriented = false, turn = null;
 
@@ -34,6 +35,7 @@ export function createBoardLocator(options = {}) {
     tracker = createLineTracker();
     history.clear();
     quality.reset();
+    watch.reset();
     prior = null;
     calibratedByPrior = false;
     pending = last = turn = null;
@@ -120,7 +122,8 @@ export function createBoardLocator(options = {}) {
         if (seen) last = corners;
         const h = seen && fitH(BOARD_CORNERS, corners);
         const { stable, occluded } = h ? quality.update(gray, h, sideOf(corners)) : { stable: false, occluded: [] };
-        return { type: 'boardCorners', frameId, t, corners, oriented: !!corners && oriented, stable, confidence, source, residualPx, occluded };
+        const hand = stable ? watch.update(gray, h, occluded) : watch.hold();
+        return { type: 'boardCorners', frameId, t, corners, oriented: !!corners && oriented, stable, confidence, source, residualPx, occluded, hand };
       };
       const gray = toGray(imageData);
       if (predicted) {
