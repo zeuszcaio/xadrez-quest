@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { scene, render, exposure, cornerError } from '../sim/render.js';
 import { fitH, applyH, BOARD_CORNERS } from '../homography.js';
-import { createQuality } from '../stability.js';
+import { createQuality, createHandWatch } from '../stability.js';
 import { createMarkerLocator, defaultLayout } from '../markers.js';
 import { createBoardLocator, orientByWhiteSide } from '../locator.js';
 
@@ -170,4 +170,23 @@ test('casa escondida solta (peça alta) não é mão; três vizinhas são', () =
   quality.update(board([]), h, 50);
   assert.deepEqual(quality.update(board([28]), h, 50).occluded, []);
   assert.deepEqual(quality.update(board([28, 36, 44]), h, 50).occluded, ['e5', 'e4', 'e3']);
+});
+
+test('mão guia: over enquanto passa, left uma vez com as casas; peça sozinha não é mão', () => {
+  const h = fitH(BOARD_CORNERS, [[0, 0], [400, 0], [400, 400], [0, 400]]);
+  const board = (changed) => ({ width: 400, height: 400, data: Uint8Array.from({ length: 160000 }, (_, k) => {
+    const i = (k % 400) / 50 | 0, j = (k / 400 | 0) / 50 | 0;
+    return changed.includes(j * 8 + i) ? 130 : (i + j) % 2 ? 60 : 200;
+  }) });
+  const watch = createHandWatch();
+  const see = (changed) => watch.update(board(changed), h, []);
+  assert.equal(see([]).state, 'none');
+  assert.equal(see([52]).state, 'none'); // uma casa só
+  see([]);
+  assert.equal(see([36, 44, 52]).state, 'over');
+  assert.equal(see([]).state, 'over'); // saindo
+  assert.equal(see([]).state, 'over');
+  const left = see([]);
+  assert.deepEqual(left, { state: 'left', squares: ['e4', 'e3', 'e2'] });
+  assert.equal(see([]).state, 'none');
 });
