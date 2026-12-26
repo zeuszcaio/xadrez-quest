@@ -7,7 +7,7 @@ const MODEL_URL = new URL('../model/worker.js', import.meta.url);
 const STUCK_MS = 5000;
 const MIN_INTERVAL_MS = 150; // não vale esquentar o óculos com mais quadros que isso
 
-export function createPipeline({ camera, onCorners, onReading, onStatus }) {
+export function createPipeline({ camera, onCorners, onWhiteSide, onReading, onStatus }) {
   let frameId = 0;
   let lastSent = 0;
   const status = { model: 'carregando', vision: 'ok', ms: null };
@@ -39,6 +39,8 @@ export function createPipeline({ camera, onCorners, onReading, onStatus }) {
     else if (message.type === 'boardCorners') {
       peers.model.worker.postMessage(message);
       onCorners(message);
+    } else if (message.type === 'whiteSide') {
+      onWhiteSide(message);
     } else if (message.type === 'boardReading') {
       status.ms = message.ms ?? status.ms;
       onReading(message);

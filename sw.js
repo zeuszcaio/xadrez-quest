@@ -1,7 +1,7 @@
 // Guarda tudo em cache na primeira abertura, para funcionar em modo avião.
 // Mude VERSION sempre que algum arquivo mudar.
 // Prefixo próprio (xqp-): não apaga o cache da página da fase 1, que divide a origem.
-const VERSION = 'xqp-partida-v2';
+const VERSION = 'xqp-partida-v3';
 const FILES = [
   './', 'index.html', 'fase1.html',
   'src/ar/app.js', 'src/ar/camera-panel.js',

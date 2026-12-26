@@ -36,6 +36,7 @@ const chess = createChess({
 let session = null;
 let quad = null;       // cantos atuais, em pixels do quadro
 let oriented = false;
+let confirmSide = false; // lado das brancas descoberto pela leitura: falta o usuário confirmar
 let lastFrameId = 0;
 let paused = false;
 let stable = true;
@@ -50,7 +51,8 @@ function lines() {
   if (!camera.stream) return ['Abra a câmera para começar.'];
   const first = paused ? 'Leitura pausada: arrume as peças e toque em "Retomar leitura".'
     : !quad ? 'Aponte para o tabuleiro inteiro. Se ele não for achado, toque em "Marcar cantos".'
-      : !oriented ? 'Toque no lado do tabuleiro onde estão as brancas.'
+      : !oriented ? 'Aqui na imagem, toque na borda rosa do tabuleiro onde estão as peças brancas.'
+        : confirmSide ? 'As brancas estão na borda marcada "BRANCAS"? Toque em "Confirmar" ou em "Girar lados".'
         : !stable ? 'Esperando: tabuleiro em movimento ou coberto.'
           : calibrating ? 'Calibrando as cores: posição inicial, sem a mão na frente e cabeça parada.'
           : position?.options?.length ? 'Não sei qual foi o lance. Escolha no diagrama.'
@@ -66,11 +68,18 @@ function lines() {
 function buttons() {
   return [
     { id: 'mark', label: cameraPanel.marking ? 'Cancelar' : 'Marcar cantos' },
+    ...(confirmSide ? [{ id: 'confirm', label: 'Confirmar', active: true }] : []),
+    ...(oriented && !position?.history?.length ? [{ id: 'flip', label: 'Girar lados' }] : []),
     { id: 'pause', label: paused ? 'Retomar leitura' : 'Pausar leitura', active: paused },
     { id: 'recalibrate', label: 'Recalibrar' },
     { id: 'resolution', label: $('resolucao').value.replace('x', '×') },
     ...(session ? [{ id: 'exit', label: 'Sair do AR' }] : []),
   ];
+}
+
+function setWhiteSide(frameId, whiteEdge) {
+  pipeline.command(command('setWhiteSide', { frameId, whiteEdge }));
+  if (reference) pipeline.position(reference);
 }
 
 const cameraPanel = createCameraPanel({
@@ -86,14 +95,15 @@ const cameraPanel = createCameraPanel({
     if (reference) pipeline.position(reference); // cantos novos: a referência é alinhada de novo
   },
   onWhiteSide(whiteEdge) {
-    pipeline.command(command('setWhiteSide', { frameId: lastFrameId, whiteEdge }));
-    if (reference) pipeline.position(reference);
+    confirmSide = false; // tocado pelo próprio usuário
+    setWhiteSide(lastFrameId, whiteEdge);
   },
 });
 
 function forgetCorners() {
   quad = null;
   oriented = false;
+  confirmSide = false;
   pipeline?.command(command('recalibrate', { target: 'image' }));
 }
 
@@ -101,6 +111,12 @@ async function onButton(id) {
   note = '';
   if (id === 'mark') await cameraPanel.startMarking(lastFrameId);
   if (id === 'pause') paused = !paused;
+  if (id === 'confirm') confirmSide = false;
+  if (id === 'flip') {
+    // Com o tabuleiro orientado, o lado 0 (a8-h8) é o oposto ao das brancas.
+    setWhiteSide(lastFrameId, 0);
+    confirmSide = false;
+  }
   if (id === 'recalibrate') forgetCorners();
   if (id === 'resolution') {
     const select = $('resolucao');
@@ -129,9 +145,16 @@ async function openCamera() {
         quad = message.corners;
         oriented = message.oriented;
         stable = message.stable;
+        if (!oriented) confirmSide = false;
+      },
+      // O Modelo descobriu o lado pelas cores. No começo pede confirmação; no meio do jogo aplica.
+      onWhiteSide({ frameId, whiteEdge }) {
+        if (oriented) return;
+        confirmSide = !position?.history?.length;
+        setWhiteSide(frameId, whiteEdge);
       },
       onReading(message) {
-        if (!paused) {
+        if (!paused && !confirmSide) {
           calibrating = false;
           chess.handle(message);
         }

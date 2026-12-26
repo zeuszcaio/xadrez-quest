@@ -22,6 +22,15 @@ export function createCameraPanel({ camera, getState, getButtons, onButton, onCo
   const buttonRects = () => getButtons().map((b, i) => (
     { ...b, x: BUTTON.x, y: 12 + i * (BUTTON.h + BUTTON.gap), w: BUTTON.w, h: BUTTON.h }));
 
+  function edge([x1, y1], [x2, y2], color, width) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+  }
+
   function draw() {
     const { quad, oriented, lines } = getState();
     ctx.fillStyle = '#111418';
@@ -44,6 +53,27 @@ export function createCameraPanel({ camera, getState, getButtons, onButton, onCo
         ctx.stroke();
         ctx.font = 'bold 24px system-ui, sans-serif';
         const names = marking ? ['a1', 'h1', 'h8', 'a8'] : oriented ? ['a8', 'h8', 'h1', 'a1'] : [];
+        if (!marking && at.length === 4) {
+          if (oriented) {
+            // O lado das brancas vai de h1 (cantos[2]) a a1 (cantos[3]).
+            edge(at[2], at[3], '#ffffff', 12);
+            const [x, y] = [(at[2][0] + at[3][0]) / 2, (at[2][1] + at[3][1]) / 2];
+            ctx.font = 'bold 30px system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            const w = ctx.measureText('BRANCAS').width + 20;
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(x - w / 2, y - 20, w, 40);
+            ctx.fillStyle = '#111418';
+            ctx.fillText('BRANCAS', x, y);
+            ctx.textAlign = 'start';
+            ctx.textBaseline = 'alphabetic';
+            ctx.font = 'bold 24px system-ui, sans-serif';
+          } else {
+            // Sem saber o lado, as quatro bordas ficam em destaque: é nelas que se toca.
+            at.forEach((point, i) => edge(point, at[(i + 1) % 4], '#ff3b81', 16));
+          }
+        }
         at.forEach(([x, y], i) => {
           ctx.fillStyle = '#ff3b81';
           ctx.fillRect(x - 5, y - 5, 10, 10);
