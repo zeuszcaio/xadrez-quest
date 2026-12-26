@@ -14,6 +14,7 @@ const DEFAULTS = {
   lostMs: 2500,     // diferença parada por este tempo: oferece opções ao usuário
 };
 
+const SAVE_VERSION = 1;
 const colorOf = (piece) => (piece ? (isWhite(piece) ? 'w' : 'b') : null);
 const colorsOf = (fen) => fromPlacement(fen).map(colorOf);
 const uciOf = (move) => move.from + move.to + (move.promotion ?? '');
@@ -29,6 +30,9 @@ export class GameTracker {
     const clean = sanitize(fen);
     if (!clean.fen) return clean.reason;
     this.stack = [{ fen: clean.fen, san: null, uci: null }];
+    this.startFen = clean.fen;
+    this.corrections = [];      // correções à mão, com o número de lances feitos até ali
+    this.resumed = false;
     this.tolerated = new Map(); // casa -> cor que o modelo insiste em ler errado
     this.excluded = new Set();  // lances desfeitos: não redetectar até o tabuleiro voltar
     this.readings = [];
@@ -41,6 +45,50 @@ export class GameTracker {
   get fen() { return this.stack.at(-1).fen; }
   get history() { return this.stack.slice(1).map((entry) => entry.san); }
   get turn() { return this.fen.split(' ')[1]; }
+
+  /** O que se guarda para retomar a partida depois de recarregar a página. */
+  save() {
+    return {
+      version: SAVE_VERSION,
+      startFen: this.startFen,
+      moves: this.stack.slice(1).map((entry) => entry.uci),
+      turn: this.turn,
+      corrections: this.corrections,
+    };
+  }
+
+  /** Refaz uma partida salva. Devolve false, sem mudar nada, se o conteúdo não servir. */
+  restore(saved) {
+    if (saved?.version !== SAVE_VERSION || !Array.isArray(saved.moves) || !Array.isArray(saved.corrections)) return false;
+    const next = new GameTracker(this.options);
+    try {
+      if (next.start(saved.startFen)) return false;
+      const correct = (ply) => {
+        for (const c of saved.corrections.filter((entry) => entry.ply === ply)) {
+          if ('square' in c) next.setPiece(c.square, c.piece);
+          else if ('turn' in c) next.setTurn(c.turn);
+          else if ('castling' in c) next.setCastling(c.castling);
+          else if ('enPassant' in c) next.setEnPassant(c.enPassant);
+        }
+      };
+      for (const [ply, uci] of saved.moves.entries()) {
+        correct(ply);
+        const move = legalMove(next.fen, uci);
+        if (!move) return false;
+        next.#apply(move);
+      }
+      correct(saved.moves.length);
+      next.setTurn(saved.turn);
+    } catch {
+      return false;
+    }
+    // A posição vale de saída (o Modelo precisa dela para calibrar); a primeira leitura confere.
+    next.synced = false;
+    next.resumed = true;
+    next.lastT = this.lastT;
+    Object.assign(this, next);
+    return true;
+  }
 
   push(reading) {
     const squares = normalize(reading);
@@ -70,12 +118,12 @@ export class GameTracker {
     }
     if (!move) return false;
     const seen = this.#vote();
-    this.stack.length = at;
+    this.#cut(at);
     this.#apply(move);
     // Se as peças já estão no lugar e uma casa do lance é mal lida, não insistir nela.
     const expected = colorsOf(this.fen);
     for (const i of changedSquares(move)) {
-      if (this.readings.length && !seen.unsure.has(i) && seen.colors[i] !== expected[i]) {
+      if (this.readings.length && !seen.unsure.has(i) && !seen.covered.has(i) && seen.colors[i] !== expected[i]) {
         this.tolerated.set(i, seen.colors[i]);
       }
     }
@@ -89,7 +137,8 @@ export class GameTracker {
 
   undoMove() {
     if (this.stack.length < 2) return false;
-    this.excluded.add(this.stack.pop().uci);
+    this.excluded.add(this.stack.at(-1).uci);
+    this.#cut(this.stack.length - 1);
     this.tolerated.clear();
     this.synced = true;
     this.#settled();
@@ -118,7 +167,7 @@ export class GameTracker {
     if (piece && !chess.put({ type: piece.toLowerCase(), color: colorOf(piece) }, square)) return false;
     const [, turn, castling] = this.fen.split(' ');
     const placement = chess.fen().split(' ')[0];
-    const reason = this.#replace(`${placement} ${turn} ${validCastling(board, castling)} - 0 1`);
+    const reason = this.#replace(`${placement} ${turn} ${validCastling(board, castling)} - 0 1`, { square, piece });
     if (!reason) this.tolerated.delete(squareIndex(square));
     return !reason;
   }
@@ -126,19 +175,20 @@ export class GameTracker {
   setTurn(turn) {
     if ((turn !== 'w' && turn !== 'b') || turn === this.turn) return false;
     const [placement, , castling] = this.fen.split(' ');
-    return !this.#replace(`${placement} ${turn} ${castling} - 0 1`);
+    return !this.#replace(`${placement} ${turn} ${castling} - 0 1`, { turn });
   }
 
   setCastling(castling) {
     if (!/^(-|K?Q?k?q?)$/.test(castling) || !castling) return false;
     const [placement, turn, , enPassant] = this.fen.split(' ');
-    return !this.#replace(`${placement} ${turn} ${validCastling(fromPlacement(placement), castling)} ${enPassant} 0 1`);
+    return !this.#replace(`${placement} ${turn} ${validCastling(fromPlacement(placement), castling)} ${enPassant} 0 1`,
+      { castling });
   }
 
   setEnPassant(square) {
     if (square !== null && !/^[a-h][36]$/.test(square)) return false;
     const [placement, turn, castling] = this.fen.split(' ');
-    return !this.#replace(`${placement} ${turn} ${castling} ${square ?? '-'} 0 1`);
+    return !this.#replace(`${placement} ${turn} ${castling} ${square ?? '-'} 0 1`, { enPassant: square });
   }
 
   state() {
@@ -157,7 +207,7 @@ export class GameTracker {
       uncertain = [...differ];
       if (uncertain.length) reason = 'Olhando o tabuleiro…';
     } else if (this.problem) reason = this.problem;
-    if (!reason && !this.synced) reason = 'Mostre o tabuleiro para a câmera.';
+    if (!reason && !this.synced && !this.resumed) reason = 'Mostre o tabuleiro para a câmera.';
     return {
       t: this.lastT,
       fen: this.fen,
@@ -175,12 +225,19 @@ export class GameTracker {
   }
 
   // Troca a posição atual (correção do usuário).
-  #replace(fen) {
+  #replace(fen, correction) {
     const clean = sanitize(fen);
     if (!clean.fen) return clean.reason;
+    this.corrections.push({ ply: this.stack.length - 1, ...correction });
     this.stack[this.stack.length - 1] = { ...this.stack.at(-1), fen: clean.fen, edited: true };
     this.#settled();
     return null;
+  }
+
+  // Deixa só as `length` primeiras posições, e as correções que ainda valem nelas.
+  #cut(length) {
+    this.stack.length = length;
+    this.corrections = this.corrections.filter((c) => c.ply < length);
   }
 
   #settled() {
@@ -199,31 +256,42 @@ export class GameTracker {
     this.#settled();
   }
 
+  // Leitura com peso 0 é casa coberta: não conta. Sem nenhuma outra, vale o último valor confirmado.
   #vote() {
     const colors = Array(64).fill(null);
     const unsure = new Set();
-    if (!this.readings.length) return { colors, unsure };
+    const covered = new Set();
+    if (!this.readings.length) return { colors, unsure, covered };
+    const expected = colorsOf(this.fen);
     for (let i = 0; i < 64; i++) {
       const votes = new Map();
       let total = 0;
       for (const squares of this.readings) {
         const { color, p } = squares[i];
+        if (p === 0) continue;
         const v = votes.get(color) ?? { weight: 0, n: 0 };
         v.weight += p;
         v.n += 1;
         votes.set(color, v);
         total += p;
       }
+      if (!votes.size) {
+        covered.add(i);
+        colors[i] = this.tolerated.has(i) ? this.tolerated.get(i) : expected[i];
+        continue;
+      }
       const [color, v] = [...votes].sort((a, b) => b[1].weight - a[1].weight)[0];
       colors[i] = color;
       if (!(v.weight >= total * this.options.agreement && v.weight / v.n >= this.options.minP)) unsure.add(i);
     }
-    return { colors, unsure };
+    return { colors, unsure, covered };
   }
 
   #evaluate() {
     if (this.readings.length < this.options.minReadings) return;
-    const { colors, unsure } = this.#vote();
+    const { colors, unsure, covered } = this.#vote();
+    // A primeira conferência precisa ver o tabuleiro, não só presumi-lo.
+    if (!this.synced && covered.size > this.options.maxUnsure) return;
     const expected = colorsOf(this.fen);
     const differing = [];
     for (let i = 0; i < 64; i++) {
@@ -295,7 +363,8 @@ export class GameTracker {
   // peça arrastada até outra casa, ou lance desfeito no tabuleiro.
   #amend(compare, strict) {
     const last = this.stack.at(-1);
-    if (this.stack.length < 2 || last.edited || this.excluded.size) return false;
+    // Depois de retomar, primeiro o tabuleiro precisa conferir; diferença não desfaz lance sozinha.
+    if (this.stack.length < 2 || last.edited || this.excluded.size || (this.resumed && !this.synced)) return false;
     const before = this.stack.at(-2).fen;
     const found = legalMoves(before).filter((m) => uciOf(m) !== last.uci && strict(compare(before, m)));
     const undone = colorsOf(before);
@@ -306,7 +375,7 @@ export class GameTracker {
       ? color === current[i]
       : colors[i] === color || colors[i] === this.tolerated.get(i)));
     if (found.length + back !== 1) return false;
-    this.stack.pop();
+    this.#cut(this.stack.length - 1);
     if (found.length) this.#apply(found[0]);
     else this.#settled();
     return true;
