@@ -15,12 +15,20 @@ let cameraVersion = 0;
 const chessCanvas = $('xadrez');
 let position = null;   // última Position do Xadrez
 let reference = null;  // última Position confirmada, repassada ao Modelo
+let hint = null;       // MoveHint em vigor, para a seta sobre o tabuleiro
+let hintPositionId = 0; // dicas mais antigas que o último positionId visto são ignoradas
 let calibrating = true; // até a primeira leitura de uma partida nova
 let pipeline = null;
 const chess = createChess({
   canvas: chessCanvas,
   onDraw: () => { chessVersion++; },
   onMessage(message) {
+    if (message.type === 'moveHint' || message.type === 'clearHint') {
+      if (message.positionId < hintPositionId) return;
+      hintPositionId = message.positionId;
+      hint = message.type === 'moveHint' ? message : null;
+      return;
+    }
     if (message.type !== 'position') return;
     position = message;
     if (message.mode !== 'game') return;
@@ -266,6 +274,7 @@ async function enterAR() {
         { canvas: () => chessCanvas, select: (x, y) => chess.select(x, y), version: () => chessVersion },
       ],
       tracking,
+      getHint: () => hint,
       onFrame() {
         tick();
         redraw(false);

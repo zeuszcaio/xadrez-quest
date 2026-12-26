@@ -5,7 +5,7 @@ import * as THREE from '../../vendor/three.module.js';
 import { createBoardAR } from './board-ar.js';
 import { createPanels } from './panels.js';
 
-export async function startXR({ panels, tracking, onFrame, onEnd }) {
+export async function startXR({ panels, tracking, getHint, onFrame, onEnd }) {
   const session = await navigator.xr.requestSession('immersive-ar', {
     optionalFeatures: ['local-floor', 'hand-tracking', 'anchors'],
   });
@@ -20,7 +20,7 @@ export async function startXR({ panels, tracking, onFrame, onEnd }) {
   const scene = new THREE.Scene();
   const view = new THREE.PerspectiveCamera(70, 1, 0.01, 20);
   const board = createPanels({ scene, panels, floor });
-  const real = createBoardAR({ session, scene, tracking });
+  const real = createBoardAR({ session, scene, tracking, getHint });
 
   const raycaster = new THREE.Raycaster();
   const rayGeometry = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]);

@@ -3,6 +3,7 @@
 import * as THREE from '../../vendor/three.module.js';
 import { createBoardAnchor } from './anchor.js';
 import { boardCorners3D, boardFromTouches } from './calibration.js';
+import { createHintArrow } from './hint-arrow.js';
 
 const STORAGE = 'xq-calibracao';
 const STEPS = ['a1 (canto das brancas, à esquerda)', 'h1 (canto das brancas, à direita)', 'h8 (em frente ao h1)', 'a8 (em frente ao a1)'];
@@ -16,7 +17,7 @@ function load() {
   }
 }
 
-export function createBoardAR({ session, scene, tracking }) {
+export function createBoardAR({ session, scene, tracking, getHint = () => null }) {
   const anchor = createBoardAnchor(session);
   let handle = load()?.handle ?? null;
   let touches = null; // pontos já tocados, enquanto marca
@@ -36,6 +37,7 @@ export function createBoardAR({ session, scene, tracking }) {
   outline.visible = outline.frustumCulled = false;
   outline.matrixAutoUpdate = false;
   scene.add(outline);
+  const arrow = createHintArrow(scene);
 
   function save() {
     const state = tracking.calibration?.state;
@@ -108,6 +110,8 @@ export function createBoardAR({ session, scene, tracking }) {
         attribute.needsUpdate = true;
         outline.matrix.copy(anchor.matrix);
       }
+      // Sem a seta se o tabuleiro saiu do lugar (a casa seria outra) ou enquanto recalibra.
+      arrow.update(tracked && !touches && !tracking.moved ? tracking.calibration.state.board : null, getHint(), anchor.matrix);
     },
   };
 }

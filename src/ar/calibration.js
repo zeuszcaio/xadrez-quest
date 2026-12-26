@@ -83,6 +83,15 @@ export function boardCorners3D({ x, y, z, angle, size }) {
   return [[-h, -h], [h, -h], [h, h], [-h, h]].map(([u, v]) => [x + u * c + v * s, y, z - u * s + v * c]);
 }
 
+/**
+ * Ponto do tabuleiro em unidades de casa: `file` 0 na borda da coluna a e 8 na da h; `rank` 0
+ * na borda das brancas e 8 na das pretas. `corners` é o que boardCorners3D devolve.
+ */
+export function squarePoint([a8, h8, h1, a1], file, rank) {
+  const u = file / 8, v = rank / 8;
+  return a1.map((value, i) => (value * (1 - u) + h1[i] * u) * (1 - v) + (a8[i] * (1 - u) + h8[i] * u) * v);
+}
+
 /** Ponto do mundo -> pixel da câmera; null se estiver atrás dela. */
 export function project(point, pose, camera, width, height) {
   const rel = [point[0] - pose.p[0], point[1] - pose.p[1], point[2] - pose.p[2]];

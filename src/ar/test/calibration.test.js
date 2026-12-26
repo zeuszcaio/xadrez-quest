@@ -1,7 +1,7 @@
 // Óculos simulado: a câmera "verdadeira" difere do valor inicial e os toques têm erro de mão.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CAMERA_PRIOR, boardCorners3D, boardFromTouches, createCalibration, createPoseBuffer, project } from '../calibration.js';
+import { CAMERA_PRIOR, boardCorners3D, boardFromTouches, createCalibration, createPoseBuffer, project, squarePoint } from '../calibration.js';
 
 let seed = 1;
 const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
@@ -72,3 +72,12 @@ test('ajuste com a cabeça em movimento prevê os cantos a menos de 0,1 casa', (
 });
 
 test('valores iniciais', () => assert.equal(CAMERA_PRIOR.latency, 0.1));
+
+test('casas sobre o tabuleiro calibrado: a1 perto do canto a1 e h8 perto do h8', () => {
+  const corners = boardCorners3D(TRUE_BOARD);
+  const [, h8, , a1] = corners;
+  const half = (TRUE_BOARD.size / 16) * Math.SQRT2;
+  const near = (p, q) => assert.ok(Math.abs(Math.hypot(...p.map((v, i) => v - q[i])) - half) < 1e-9);
+  near(squarePoint(corners, 0.5, 0.5), a1);
+  near(squarePoint(corners, 7.5, 7.5), h8);
+});
