@@ -73,7 +73,8 @@ function lines() {
             : 'Faça um lance e olhe para o tabuleiro.';
   const ms = readingMs ? ` (${Math.round(readingMs.preprocess + readingMs.inference)} ms por leitura)` : '';
   return [
-    first,
+    // Antes de haver calibração, o motivo de os 4 toques terem sido recusados aparece aqui.
+    session?.board.message() || first,
     `Leitura de cor: ${modelStatus}${ms}.`,
     `Câmera: ${camera.width}×${camera.height}, ${camera.fps.toFixed(0)} FPS`,
   ];

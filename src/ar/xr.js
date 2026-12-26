@@ -89,9 +89,9 @@ export async function startXR({ panels, tracking, getHint, onFrame, onEnd }) {
     renderer.setAnimationLoop(null);
     board.dispose();
     real.save();
-    tracking.stop();
     renderer.dispose();
-    onEnd();
+    onEnd(); // mostra o relatório, que sai da calibração ainda ligada
+    tracking.stop();
   });
   return { end: () => session.end(), board: real };
 }
