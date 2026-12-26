@@ -1,6 +1,6 @@
 // Guarda tudo em cache na primeira abertura, para funcionar em modo avião.
 // Mude VERSION sempre que algum arquivo mudar.
-const VERSION = 'xq-fase1-v4';
+const VERSION = 'xq-fase1-v5';
 const FILES = [
   './', 'index.html', 'app.js', 'camera.js', 'ar.js', 'markers-worker.js', 'model-worker.js',
   'marcadores.html', 'manifest.webmanifest', 'icon.svg',
