@@ -126,3 +126,12 @@ test('a posição adotada sobrevive à retomada', () => {
   assert.equal(next.restore(game.save()), true);
   assert.equal(next.fen, game.fen);
 });
+
+test('o FEN enviado ao motor tem vez, roque e en passant certos', () => {
+  const { game, see } = table();
+  const chess = new Chess();
+  for (const san of 'e4 Nf6 e5 d5'.split(' ')) { chess.move(san); see(chess.fen(), 4); }
+  assert.equal(game.fen.split(' ').slice(1, 4).join(' '), 'w KQkq d6');
+  for (const san of 'Nf3 a6 Be2 a5 O-O'.split(' ')) { chess.move(san); see(chess.fen(), 4); }
+  assert.equal(game.fen.split(' ').slice(0, 4).join(' '), chess.fen().split(' ').slice(0, 4).join(' '));
+});
