@@ -16,6 +16,11 @@ const vision = new Worker('src/vision/worker.js', { type: 'module' });
 
 `setCorners` (a8, h8, h1, a1) continua valendo como plano B. Depois de calibrar com marcadores, o Worker devolve `{type:'layout'}`, que a página pode guardar e reenviar.
 
+## Mão como guia
+`boardCorners.hand = { state: 'none' | 'over' | 'left', squares }`. Compara cada casa, já alinhada ao tabuleiro, com o quadro anterior: 3 casas vizinhas ou mais mudando são mão. `over` enquanto ela está sobre o tabuleiro; `left` sai uma vez, no primeiro momento calmo, com as casas por onde passou e as que ficaram diferentes. É só prioridade: quem lê confere as 64.
+
+Medido nas 9 fotos reais com mão **desenhada** (um tom liso) e alinhamento tremido de propósito: a mão foi vista e a saída avisada em 9 de 9; alarmes falsos em 180 quadros sem mão: 0 com erro de 0,03, 0,07 e 0,12 casa. Custo: cerca de 3 ms por quadro num computador. A ponta da mão pode ficar uma casa de fora. Não testado com mão de verdade.
+
 ## Medições
 Nada disto foi testado rodando no óculos. Os tempos são de um computador; no Quest devem ser várias vezes maiores.
 

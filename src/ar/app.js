@@ -233,6 +233,7 @@ async function openCamera() {
       prior: (...frame) => tracking.frame(...frame),
       onCorners(raw) {
         timing.corners(raw, performance.now());
+        if (!window.semMao) chess.handle(raw); // só o campo `hand`: prioridade das casas
         const message = tracking.calibrated ? tracking.corners(raw) : raw;
         // Calibrado não há lado a confirmar (a calibração salva pode chegar depois da sugestão).
         if (tracking.calibrated) confirmSide = false;
