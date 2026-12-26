@@ -4,12 +4,14 @@ import { createChess } from '../chess/index.js';
 import { createCameraPanel } from './camera-panel.js';
 import { createPipeline } from './pipeline.js';
 import { createTiming } from './timing.js';
+import { createSound } from './sound.js';
 import { createTracking } from './tracking.js';
 
 const $ = (id) => document.getElementById(id);
 const camera = new Camera($('video'));
 const tracking = createTracking({ onFit: () => session?.board.save() });
 const timing = createTiming();
+const sound = createSound();
 
 let chessVersion = 0;
 let cameraVersion = 0;
@@ -27,6 +29,7 @@ const chess = createChess({
     if (message.type === 'moveHint' || message.type === 'clearHint') {
       if (message.positionId < hintPositionId) return;
       hintPositionId = message.positionId;
+      if (message.type === 'moveHint') timing.hint(message, performance.now());
       hint = message.type === 'moveHint' ? message : null;
       return;
     }
@@ -34,6 +37,7 @@ const chess = createChess({
     position = message;
     if (message.mode !== 'game') return;
     timing.position(message, performance.now());
+    sound.position(message);
     // No início a partida só vira "confirmed" depois de vista, e o Modelo só lê depois de
     // calibrar: a posição inicial conhecida vai como confirmada (interfaces v4.1, startGame).
     const start = !message.history.length;
@@ -110,6 +114,7 @@ function buttons() {
       { id: 'up', label: 'Subir contorno' },
       { id: 'down', label: 'Descer contorno' },
       { id: 'pause', label: paused ? 'Retomar leitura' : 'Pausar leitura', active: paused },
+      { id: 'sound', label: sound.enabled ? 'Som: ligado' : 'Som: desligado' },
       { id: 'report', label: 'Copiar relatório' },
       { id: 'resolution', label: $('resolucao').value.replace('x', '×') },
       { id: 'exit', label: 'Sair do AR' },
@@ -122,6 +127,7 @@ function buttons() {
     ...(oriented && !position?.history?.length ? [{ id: 'flip', label: 'Girar lados' }] : []),
     { id: 'pause', label: paused ? 'Retomar leitura' : 'Pausar leitura', active: paused },
     { id: 'recalibrate', label: 'Recalibrar' },
+    { id: 'sound', label: sound.enabled ? 'Som: ligado' : 'Som: desligado' },
     { id: 'resolution', label: $('resolucao').value.replace('x', '×') },
     ...(session ? [{ id: 'exit', label: 'Sair do AR' }] : []),
   ];
@@ -179,6 +185,8 @@ function forgetCorners() {
 
 async function onButton(id) {
   note = '';
+  sound.unlock();
+  if (id === 'sound') sound.toggle();
   if (id === 'board') {
     session.board.toggleMarking();
     confirmSide = false;
@@ -225,6 +233,7 @@ async function openCamera() {
       prior: (...frame) => tracking.frame(...frame),
       onCorners(raw) {
         timing.corners(raw, performance.now());
+        if (!window.semMao) chess.handle(raw); // só o campo `hand`: prioridade das casas
         const message = tracking.calibrated ? tracking.corners(raw) : raw;
         // Calibrado não há lado a confirmar (a calibração salva pode chegar depois da sugestão).
         if (tracking.calibrated) confirmSide = false;
@@ -274,6 +283,7 @@ function redraw(force = true) {
 }
 
 async function enterAR() {
+  sound.unlock();
   try {
     const { startXR } = await import('./xr.js');
     session = await startXR({

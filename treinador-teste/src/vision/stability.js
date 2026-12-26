@@ -118,3 +118,87 @@ export function createQuality() {
     },
   };
 }
+
+const MOVED = 22;  // níveis de cinza que uma amostra muda quando algo se mexe ali
+const PART = 0.2;  // fração das amostras da casa que precisa ter mudado
+const SLACK = 0.09; // casas: folga para o erro de alinhamento
+const QUIET = 2;   // leituras calmas seguidas para dizer que a mão saiu
+
+/**
+ * 25 amostras de cinza por casa, já no plano do tabuleiro (a cabeça mexer quase não muda nada),
+ * cada uma com a faixa de tons ao redor, para um alinhamento um pouco torto não contar.
+ */
+function signature(gray, h) {
+  return Array.from({ length: 64 }, (_, k) => Array.from({ length: 25 }, (_, n) => {
+    const u = (k % 8) + 0.16 + 0.17 * (n % 5), v = (k >> 3) + 0.16 + 0.17 * (n / 5 | 0);
+    const around = [[0, 0], [-SLACK, -SLACK], [SLACK, -SLACK], [-SLACK, SLACK], [SLACK, SLACK]]
+      .map(([du, dv]) => sample(gray, ...applyH(h, [u + du, v + dv])));
+    return [around[0], Math.min(...around), Math.max(...around)];
+  }));
+}
+
+/** Casas que mudaram entre duas assinaturas, descontada a exposição (por cor de casa). */
+function changedCells(a, b) {
+  const light = (k) => ((k % 8) + (k >> 3)) % 2 === 0;
+  const means = a.map((cell, k) => cell.reduce((s, v, n) => s + v[0] - b[k][n][0], 0) / cell.length);
+  const exposure = [true, false].map((l) => means.filter((_, k) => light(k) === l).sort((x, y) => x - y)[16]);
+  return a.map((cell, k) => {
+    const e = exposure[light(k) ? 0 : 1];
+    const out = cell.filter(([v], n) => v - e > b[k][n][2] + MOVED || v - e < b[k][n][1] - MOVED).length;
+    return out >= PART * cell.length;
+  });
+}
+
+/** Só as manchas de BLOB casas vizinhas ou mais: mão e braço, não uma peça sozinha. */
+function blobs(flags) {
+  const out = new Set(), seen = new Set();
+  for (let k = 0; k < 64; k++) {
+    if (!flags[k] || seen.has(k)) continue;
+    const blob = [k];
+    seen.add(k);
+    for (const c of blob) for (let n = 0; n < 64; n++) {
+      if (flags[n] && !seen.has(n) && Math.abs((n % 8) - (c % 8)) <= 1 && Math.abs((n >> 3) - (c >> 3)) <= 1) { seen.add(n); blob.push(n); }
+    }
+    if (blob.length >= BLOB) for (const c of blob) out.add(c);
+  }
+  return out;
+}
+
+/**
+ * Por onde a mão passou. `update` devolve {state: 'none'|'over'|'left', squares}: `left` sai uma
+ * vez, no primeiro momento calmo, com as casas por onde passou e as que ficaram diferentes.
+ */
+export function createHandWatch() {
+  let previous = null, calm = null, quiet = 0;
+  const touched = new Set();
+  const report = (state) => ({ state, squares: [...touched].sort((a, b) => a - b).map(squareName) });
+
+  return {
+    reset() { previous = calm = null; quiet = 0; touched.clear(); },
+    /** Quadro que não dá para comparar (sem tabuleiro ou borrado): mantém o estado. */
+    hold() { return report(touched.size ? 'over' : 'none'); },
+    update(gray, h, occluded) {
+      const now = signature(gray, h);
+      const moving = previous ? changedCells(now, previous) : new Array(64).fill(false);
+      previous = now;
+      // casa fora da imagem não é mão
+      const inside = (k) => {
+        const [x, y] = applyH(h, [(k % 8) + 0.5, (k >> 3) + 0.5]);
+        return x >= 0 && y >= 0 && x <= gray.width - 1 && y <= gray.height - 1;
+      };
+      const hand = blobs(moving.map((m, k) => inside(k) && (m || occluded.includes(squareName(k)))));
+      if (hand.size) {
+        quiet = 0;
+        for (const k of hand) touched.add(k);
+        return report('over');
+      }
+      if (!touched.size) { calm = now; return report('none'); }
+      if (++quiet < QUIET) return report('over');
+      if (calm) changedCells(now, calm).forEach((c, k) => { if (c) touched.add(k); });
+      calm = now;
+      const left = report('left');
+      touched.clear();
+      return left;
+    },
+  };
+}
