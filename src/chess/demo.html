@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xadrez Quest · painel com leituras simuladas</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0 auto; max-width: 960px; padding: 16px; font: 16px/1.5 system-ui, sans-serif; background: #111418; color: #e8eaed; }
+  canvas { width: 100%; border-radius: 10px; cursor: pointer; }
+  button { font: inherit; padding: 8px 14px; margin: 4px; }
+</style>
+</head>
+<body>
+<p>Sem câmera: as leituras são simuladas. Clique numa casa para corrigir.</p>
+<canvas id="painel"></canvas>
+<p>
+  <button data-cena="inicio">Posição inicial</button>
+  <button data-cena="e4">Depois de 1. e4</button>
+  <button data-cena="mate">Mate em 1</button>
+  <button data-cena="duvida">Casa em dúvida</button>
+  <button id="nova">Nova partida</button>
+</p>
+<pre id="mensagens" style="white-space: pre-wrap; font-size: 12px"></pre>
+<script type="module" src="demo.js"></script>
+</body>
+</html>
