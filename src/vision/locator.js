@@ -19,7 +19,7 @@ function apart(a, b) {
   return Math.max(...a.map((p, i) => Math.hypot(p[0] - b[i][0], p[1] - b[i][1]))) / side;
 }
 
-const UNSURE = 0.15; // previsão com erro menor que isto (em casas) dá para ler sem ver as linhas
+const UNSURE = 0.1; // previsão com erro menor que isto (em casas) dá para ler sem ver as linhas
 const LOST = 4;   // quadros sem acompanhar antes de procurar de novo na imagem inteira
 
 export function createBoardLocator(options = {}) {

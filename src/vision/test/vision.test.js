@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { scene, render, exposure, cornerError } from '../sim/render.js';
-import { fitH, applyH } from '../homography.js';
+import { fitH, applyH, BOARD_CORNERS } from '../homography.js';
+import { createQuality } from '../stability.js';
 import { createMarkerLocator, defaultLayout } from '../markers.js';
 import { createBoardLocator, orientByWhiteSide } from '../locator.js';
 
@@ -147,4 +148,14 @@ test('boardPrior sem tabuleiro à vista devolve o previsto, sem leitura se a pre
   const res = loc.locate(1, 0, away);
   assert.deepEqual([res.source, res.oriented, res.stable, res.residualPx], ['pose', true, false, null]);
   assert.deepEqual(res.corners, predicted);
+});
+
+test('casas fora da imagem entram em occluded', () => {
+  const gray = { width: 400, height: 400, data: new Uint8Array(400 * 400) };
+  // tabuleiro de casas de 50 px, com as colunas a e b para fora da borda esquerda
+  for (let y = 0; y < 400; y++) for (let x = 0; x < 400; x++) gray.data[y * 400 + x] = (((x + 100) / 50 | 0) + (y / 50 | 0)) % 2 ? 60 : 200;
+  const h = fitH(BOARD_CORNERS, [[-100, 0], [300, 0], [300, 400], [-100, 400]]);
+  const { occluded } = createQuality().update(gray, h, 50);
+  assert.ok(occluded.includes('a1') && occluded.includes('b8'), occluded.join());
+  assert.ok(!occluded.includes('e4'), occluded.join());
 });

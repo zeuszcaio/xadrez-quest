@@ -10,7 +10,7 @@ const vision = new Worker('src/vision/worker.js', { type: 'module' });
 1. **Acha sozinho** (`finder.js`): detecta os cruzamentos das casas na imagem inteira, monta a grade e escolhe o encaixe 8x8.
 2. **Acompanha** (`lines.js`): quadro a quadro, segue os 49 cruzamentos internos.
 3. **Orientação:** o primeiro resultado sai com `oriented: false` e cantos em sentido horário. O comando `setWhiteSide` diz o lado das brancas. a8 precisa ser casa clara; um lado a 90° do certo é ignorado.
-4. **`stable` e `occluded`** (`stability.js`): `stable: false` só em quadro borrado de verdade (borrão acima de 0,14 casa), com o contraste muito caído ou com mais de 40 casas cobertas. A cabeça se mexendo, sozinha, não descarta. Mão ou braço na frente sai como `stable: true` com as casas em `occluded`; quem lê as peças deve ignorar essas casas.
+4. **`stable` e `occluded`** (`stability.js`): `stable: false` só em quadro borrado de verdade (borrão acima de 0,45 casa), com o contraste muito caído ou com mais de 40 casas cobertas. A cabeça se mexendo, sozinha, não descarta. Mão ou braço na frente sai como `stable: true` com as casas em `occluded`; quem lê as peças deve ignorar essas casas.
 5. **Posição prevista** (`boardPrior`, da Câmera/AR, antes do `frame` de mesmo `frameId`): procura as linhas perto do previsto e devolve `source: "lines"` com `residualPx` (distância média entre previsto e achado), ou `source: "pose"` com os cantos previstos se não achar. Com previsão o lado das brancas não é perguntado de novo; só `recalibrate` apaga.
 6. **Marcadores impressos** (`markers.js`): opcionais. Com eles não é preciso tocar no lado das brancas. Quadrado preto de 60 mm; a folha atual da fase 1 (32 mm) falha com a cabeça virando.
 
