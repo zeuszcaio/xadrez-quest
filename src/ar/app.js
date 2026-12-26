@@ -1,7 +1,6 @@
 // Página do treinador: liga câmera, Visão, Modelo e Xadrez e repassa as mensagens.
 import { Camera } from '../../camera.js';
 import { createChess } from '../chess/index.js';
-import { Chess } from '../chess/vendor/chess.js/chess.js';
 import { createCameraPanel } from './camera-panel.js';
 import { createPipeline } from './pipeline.js';
 
@@ -47,9 +46,8 @@ function lines() {
     : !quad ? 'Toque em "Marcar cantos".'
       : moved ? 'A cabeça saiu do lugar. Volte ou marque os cantos de novo.'
         : !oriented ? 'Toque no lado das brancas.'
-          : position?.mode !== 'game' ? 'Arrume a posição inicial e toque em "Iniciar partida".'
-            : position.options?.length ? 'Não sei qual foi o lance. Escolha nos botões.'
-              : 'Faça um lance e mantenha a cabeça parada.';
+          : position?.options?.length ? 'Não sei qual foi o lance. Escolha no diagrama.'
+            : 'Faça um lance e mantenha a cabeça parada.';
   const ms = readingMs ? ` (${Math.round(readingMs.preprocess + readingMs.inference)} ms por leitura)` : '';
   return [
     first,
@@ -58,28 +56,14 @@ function lines() {
   ];
 }
 
-// Lances possíveis quando a leitura não basta para decidir (no máximo os que cabem na coluna).
-function options() {
-  return position?.mode === 'game' ? (position.options ?? []).slice(0, 4) : [];
-}
-
 function buttons() {
   return [
     { id: 'mark', label: cameraPanel.marking ? 'Cancelar' : 'Marcar cantos' },
-    { id: 'start', label: 'Iniciar partida' },
-    { id: 'undo', label: 'Desfazer lance' },
-    ...options().map((san) => ({ id: `move:${san}`, label: `Foi ${san}`, active: true })),
     { id: 'pause', label: paused ? 'Retomar leitura' : 'Pausar leitura', active: paused },
     { id: 'recalibrate', label: 'Recalibrar' },
     { id: 'resolution', label: $('resolucao').value.replace('x', '×') },
     ...(session ? [{ id: 'exit', label: 'Sair do AR' }] : []),
   ];
-}
-
-// O comando playMove recebe UCI; as opções chegam em notação de xadrez.
-function playSan(san) {
-  const move = new Chess(position.fen).move(san);
-  chess.handle(command('playMove', { uci: move.from + move.to + (move.promotion ?? '') }));
 }
 
 const cameraPanel = createCameraPanel({
@@ -113,10 +97,6 @@ async function onButton(id) {
   note = '';
   if (id === 'mark') await cameraPanel.startMarking(lastFrameId);
   if (id === 'pause') paused = !paused;
-  if (id === 'start') { paused = false; chess.handle(command('startGame')); }
-  // Depois de desfazer, o tabuleiro ainda mostra o lance: só volta a ler quando o usuário mandar.
-  if (id === 'undo' && position?.history?.length) { paused = true; chess.handle(command('undoMove')); }
-  if (id.startsWith('move:')) playSan(id.slice(5));
   if (id === 'recalibrate') forgetCorners();
   if (id === 'resolution') {
     const select = $('resolucao');
