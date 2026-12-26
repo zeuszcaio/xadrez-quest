@@ -18,6 +18,11 @@ export function createCameraPanel({ camera, getState, getButtons, onButton, onCo
   const ctx = canvas.getContext('2d');
   let marking = null; // { image, frameId, points }
   let shown = { left: 0, top: 0, scale: 1 };
+  // Último quadro com o tabuleiro, para escolher o lado sem estar olhando para ele. Uma cópia
+  // só passa a valer 1 s depois, se o tabuleiro ainda estiver lá: os cantos chegam atrasados.
+  let kept = document.createElement('canvas');
+  let next = document.createElement('canvas');
+  let copiedAt = 0;
 
   const buttonRects = () => getButtons().map((b, i) => (
     { ...b, x: BUTTON.x, y: 12 + i * (BUTTON.h + BUTTON.gap), w: BUTTON.w, h: BUTTON.h }));
@@ -32,13 +37,23 @@ export function createCameraPanel({ camera, getState, getButtons, onButton, onCo
   }
 
   function draw() {
-    const { quad, oriented, lines } = getState();
+    const { quad, oriented, choosing, frozen, lines } = getState();
     ctx.fillStyle = '#111418';
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
-    const source = marking?.image ?? camera.source;
+    if (!choosing) copiedAt = 0;
+    else if (!frozen && quad && camera.source && performance.now() - copiedAt > 1000) {
+      if (copiedAt) [kept, next] = [next, kept];
+      for (const copy of copiedAt ? [next] : [kept, next]) {
+        Object.assign(copy, { width: camera.width, height: camera.height });
+        copy.getContext('2d').drawImage(camera.source, 0, 0, copy.width, copy.height);
+      }
+      copiedAt = performance.now();
+    }
+    const still = marking?.image ?? (frozen ? kept : null);
+    const source = still ?? camera.source;
     if (source) {
-      const sw = marking?.image.width ?? camera.width;
-      const sh = marking?.image.height ?? camera.height;
+      const sw = still?.width ?? camera.width;
+      const sh = still?.height ?? camera.height;
       const scale = Math.min(VIEW.w / sw, VIEW.h / sh);
       shown = { left: VIEW.x + (VIEW.w - sw * scale) / 2, top: VIEW.y + (VIEW.h - sh * scale) / 2, scale, sw, sh };
       ctx.drawImage(source, shown.left, shown.top, sw * scale, sh * scale);

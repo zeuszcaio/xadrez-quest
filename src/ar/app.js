@@ -38,6 +38,7 @@ let quad = null;       // cantos atuais, em pixels do quadro
 let oriented = false;
 let confirmSide = false; // lado das brancas descoberto pela leitura: falta o usuário confirmar
 let lastFrameId = 0;
+let seen = null; // último quadro em que o tabuleiro apareceu: { quad, oriented, frameId }
 let paused = false;
 let stable = true;
 let modelStatus = 'carregando';
@@ -49,10 +50,10 @@ const command = (name, data = {}) => ({ type: 'command', t: performance.now(), n
 function lines() {
   if (note) return [note];
   if (!camera.stream) return ['Abra a câmera para começar.'];
-  const first = paused ? 'Leitura pausada: arrume as peças e toque em "Retomar leitura".'
+  const first = confirmSide ? 'As brancas estão na borda marcada "BRANCAS"? Toque em "Confirmar" ou em "Girar lados".'
+    : paused ? 'Leitura pausada: arrume as peças e toque em "Retomar leitura".'
     : !quad ? 'Aponte para o tabuleiro inteiro. Se ele não for achado, toque em "Marcar cantos".'
       : !oriented ? 'Aqui na imagem, toque na borda rosa do tabuleiro onde estão as peças brancas.'
-        : confirmSide ? 'As brancas estão na borda marcada "BRANCAS"? Toque em "Confirmar" ou em "Girar lados".'
         : !stable ? 'Esperando: tabuleiro em movimento ou coberto.'
           : calibrating ? 'Calibrando as cores: posição inicial, sem a mão na frente e cabeça parada.'
           : position?.options?.length ? 'Não sei qual foi o lance. Escolha no diagrama.'
@@ -82,9 +83,20 @@ function setWhiteSide(frameId, whiteEdge) {
   if (reference) pipeline.position(reference);
 }
 
+// Para escolher ou confirmar o lado não é preciso estar olhando para o tabuleiro: se ele
+// saiu da imagem, o painel mostra o último quadro em que apareceu.
+function panelState() {
+  const text = lines();
+  if (quad) return { quad, oriented, choosing: confirmSide || !oriented, lines: text };
+  if (seen && (confirmSide || !seen.oriented)) {
+    return { quad: seen.quad, oriented: seen.oriented || confirmSide, choosing: true, frozen: true, lines: text };
+  }
+  return { quad, oriented, lines: text };
+}
+
 const cameraPanel = createCameraPanel({
   camera,
-  getState: () => ({ quad, oriented, lines: lines() }),
+  getState: panelState,
   getButtons: buttons,
   onButton,
   onCorners(frameId, corners) {
@@ -96,7 +108,7 @@ const cameraPanel = createCameraPanel({
   },
   onWhiteSide(whiteEdge) {
     confirmSide = false; // tocado pelo próprio usuário
-    setWhiteSide(lastFrameId, whiteEdge);
+    setWhiteSide(seen?.frameId ?? lastFrameId, whiteEdge);
   },
 });
 
@@ -104,6 +116,7 @@ function forgetCorners() {
   quad = null;
   oriented = false;
   confirmSide = false;
+  seen = null;
   pipeline?.command(command('recalibrate', { target: 'image' }));
 }
 
@@ -145,8 +158,7 @@ async function openCamera() {
         quad = message.corners;
         oriented = message.oriented;
         stable = message.stable;
-        // A Visão leva alguns quadros para aplicar o lado: a confirmação só cai se o tabuleiro sumir.
-        if (!quad) confirmSide = false;
+        if (quad) seen = { quad, oriented, frameId: lastFrameId };
       },
       // O Modelo descobriu o lado pelas cores. No começo pede confirmação; no meio do jogo aplica.
       onWhiteSide({ frameId, whiteEdge }) {
