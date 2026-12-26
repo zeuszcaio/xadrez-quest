@@ -65,3 +65,18 @@ test('descarta quando mudam casas demais para um lance', () => {
   assert.equal(reader.calibrated, true);
   assert.equal(reader.read(draw(Array(64).fill(0)), 320, 320, corners, flat()), null);
 });
+
+test('voltar ao começo com a peça ainda fora não recalibra nem trava', () => {
+  const reader = createColorReader();
+  const start = fenColors(START);
+  reader.position(position);
+  for (let i = 0; i < 3; i++) reader.read(draw(start), 320, 320, corners, truth(start));
+  const moved = [...start];
+  moved[36] = 1;
+  moved[52] = 0;
+  reader.position(position); // desfez o 1º lance
+  for (let i = 0; i < 4; i++) {
+    assert.deepEqual(colorsOf(reader.read(draw(moved), 320, 320, corners, truth(moved))), moved);
+  }
+  assert.equal(reader.calibrated, true);
+});
