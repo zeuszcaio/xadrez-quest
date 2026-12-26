@@ -43,6 +43,7 @@ export class GameTracker {
     this.synced = false;        // o tabuleiro já foi visto conferindo com a partida?
     this.recent = [];           // últimas leituras, com o tempo de cada
     this.run = null;            // o retrato delas e desde quando ele está igual
+    this.priority = null;
     this.seen = new Set();      // tabuleiros parados vistos desde o último lance
     this.#settled();
     return null;
@@ -95,6 +96,13 @@ export class GameTracker {
     next.lastT = this.lastT;
     Object.assign(this, next);
     return true;
+  }
+
+  /** Por onde a mão passou ({state, squares}, da Visão). Só ordem de prioridade: nada é descartado. */
+  hand(hand) {
+    if (hand?.state === 'left') {
+      this.priority = new Set((hand.squares ?? []).map(squareIndex).filter((i) => i >= 0));
+    }
   }
 
   push(reading) {
@@ -304,6 +312,7 @@ export class GameTracker {
 
   #apply(move) {
     this.stack.push({ fen: move.after, san: move.san, uci: uciOf(move) });
+    this.priority = null;
     for (const i of changedSquares(move)) this.tolerated.delete(i);
     this.excluded.clear();
     this.synced = true;
@@ -438,8 +447,24 @@ export class GameTracker {
     return true;
   }
 
+  // Depois que a mão sai, duas leituras iguais bastam para um lance nas casas por onde ela passou.
+  // As 64 continuam conferidas: o que não bate segue o caminho normal.
+  #guided() {
+    const { priority, recent } = this;
+    if (!priority?.size || !this.synced || this.excluded.size || recent.length < 2) return false;
+    const [a, b] = recent.slice(-2);
+    if (a.squares.some((s, i) => s.color !== b.squares[i].color || s.p < this.options.minP
+      || b.squares[i].p < this.options.minP)) return false;
+    const view = { colors: b.squares.map((s) => s.color), unsure: new Set(), covered: new Set() };
+    const { move } = this.#single(view, this.fen, () => false);
+    if (!move || !changedSquares(move).every((i) => priority.has(i))) return false;
+    this.readings = [a.squares, b.squares];
+    this.#apply(move);
+    return true;
+  }
+
   #evaluate() {
-    if (this.#quick()) return;
+    if (this.#guided() || this.#quick()) return;
     if (this.readings.length < this.options.minReadings) return;
     const view = this.#vote();
     const { colors, unsure, covered } = view;
