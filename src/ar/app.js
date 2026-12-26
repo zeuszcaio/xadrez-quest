@@ -30,34 +30,25 @@ const chess = createChess({
 let session = null;
 let quad = null;       // cantos atuais, em pixels do quadro
 let oriented = false;
-let cornersSource = null;
 let lastFrameId = 0;
 let paused = false;
-let headPose = null;   // pose da cabeça no último quadro do AR
-let markedPose = null; // pose quando os cantos foram marcados à mão
-let moved = false;
+let stable = true;
 let modelStatus = 'carregando';
 let readingMs = null;
 let note = '';
 
 const command = (name, data = {}) => ({ type: 'command', t: performance.now(), name, ...data });
 
-// Sem a Visão, cantos marcados à mão só valem enquanto a cabeça não sai do lugar.
-function headMoved() {
-  if (!markedPose || !headPose || cornersSource !== 'manual') return false;
-  return markedPose.q.angleTo(headPose.q) > 0.07 || markedPose.p.distanceTo(headPose.p) > 0.04;
-}
-
 function lines() {
   if (note) return [note];
   if (!camera.stream) return ['Abra a câmera para começar.'];
   const first = paused ? 'Leitura pausada: arrume as peças e toque em "Retomar leitura".'
-    : !quad ? 'Toque em "Marcar cantos".'
-      : moved ? 'A cabeça saiu do lugar. Volte ou marque os cantos de novo.'
-        : !oriented ? 'Toque no lado das brancas.'
+    : !quad ? 'Aponte para o tabuleiro inteiro. Se ele não for achado, toque em "Marcar cantos".'
+      : !oriented ? 'Toque no lado do tabuleiro onde estão as brancas.'
+        : !stable ? 'Esperando: tabuleiro em movimento ou coberto.'
           : calibrating ? 'Calibrando as cores: posição inicial, sem a mão na frente e cabeça parada.'
           : position?.options?.length ? 'Não sei qual foi o lance. Escolha no diagrama.'
-            : 'Faça um lance e mantenha a cabeça parada.';
+            : 'Faça um lance e olhe para o tabuleiro.';
   const ms = readingMs ? ` (${Math.round(readingMs.preprocess + readingMs.inference)} ms por leitura)` : '';
   return [
     first,
@@ -84,9 +75,6 @@ const cameraPanel = createCameraPanel({
   onCorners(frameId, corners) {
     quad = corners;
     oriented = true;
-    cornersSource = 'manual';
-    markedPose = headPose && { q: headPose.q.clone(), p: headPose.p.clone() };
-    moved = false;
     paused = false;
     pipeline.command(command('setCorners', { frameId, corners }));
     if (reference) pipeline.position(reference); // cantos novos: a referência é alinhada de novo
@@ -99,8 +87,6 @@ const cameraPanel = createCameraPanel({
 function forgetCorners() {
   quad = null;
   oriented = false;
-  markedPose = null;
-  moved = false;
   pipeline?.command(command('recalibrate', { target: 'image' }));
 }
 
@@ -131,19 +117,14 @@ async function openCamera() {
     if (!passthrough) note = 'Sem câmera traseira: ligue "Câmeras do headset" nas configurações do navegador e recarregue.';
     pipeline ??= createPipeline({
       camera,
-      onCorners(message, size) {
-        // A Visão simulada não vê movimento: quem sabe é o AR, pela pose da cabeça.
-        message.stable = (message.stable ?? true) && !moved;
+      onCorners(message) {
         lastFrameId = message.frameId;
-        cornersSource = message.source;
-        // Os cantos manuais já valem na hora do toque; os da Visão chegam por aqui.
-        if (message.source !== 'manual' && size) {
-          quad = message.corners;
-          oriented = message.oriented;
-        }
+        quad = message.corners;
+        oriented = message.oriented;
+        stable = message.stable;
       },
       onReading(message) {
-        if (!paused && !moved) {
+        if (!paused) {
           calibrating = false;
           chess.handle(message);
         }
@@ -159,7 +140,6 @@ async function openCamera() {
 }
 
 function tick() {
-  moved = headMoved();
   pipeline?.tick();
 }
 
@@ -181,18 +161,12 @@ async function enterAR() {
         { canvas: () => cameraPanel.canvas, select: (x, y) => { cameraPanel.select(x, y); redraw(); }, version: () => cameraVersion },
         { canvas: () => chessCanvas, select: (x, y) => chess.select(x, y), version: () => chessVersion },
       ],
-      onFrame(head) {
-        headPose ??= { q: head.quaternion.clone(), p: head.position.clone() };
-        headPose.q.setFromRotationMatrix(head.matrixWorld);
-        headPose.p.setFromMatrixPosition(head.matrixWorld);
+      onFrame() {
         tick();
         redraw(false);
       },
       onEnd() {
         session = null;
-        headPose = null;
-        markedPose = null;
-        moved = false;
         $('video').play().catch(() => {});
       },
     });

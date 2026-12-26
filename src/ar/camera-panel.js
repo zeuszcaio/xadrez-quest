@@ -68,7 +68,6 @@ export function createCameraPanel({ camera, getState, getButtons, onButton, onCo
     ctx.fillStyle = '#ffd166';
     let text = lines;
     if (marking) text = [`Aponte o canto ${marking.points.length + 1} de 4`, CORNER_STEPS[marking.points.length], 'Use os cantos das casas, sem a borda do tabuleiro.'];
-    else if (quad && !oriented) text = ['Toque no lado do tabuleiro onde estão as brancas.', ...lines];
     text.forEach((line, i) => {
       ctx.fillStyle = i === 0 ? '#ffd166' : '#e8eaed';
       ctx.fillText(line, 16, 776 + i * 36, 996);

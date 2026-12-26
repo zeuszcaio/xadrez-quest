@@ -5,7 +5,8 @@ const VERSION = 'xqp-partida-v1';
 const FILES = [
   './', 'index.html', 'fase1.html',
   'src/ar/app.js', 'src/ar/camera-panel.js',
-  'src/ar/pipeline.js', 'src/ar/vision-stub.js', 'src/ar/xr.js',
+  'src/ar/pipeline.js', 'src/ar/xr.js',
+  'src/vision/finder.js', 'src/vision/homography.js', 'src/vision/image.js', 'src/vision/lines.js', 'src/vision/locator.js', 'src/vision/markers.js', 'src/vision/stability.js', 'src/vision/vendor/aruco.js', 'src/vision/vendor/cv.js', 'src/vision/worker.js',
   'src/chess/index.js', 'src/chess/game.js', 'src/chess/board.js', 'src/chess/engine.js', 
   'src/chess/panel.js', 'src/chess/pieces.js', 'src/chess/rules.js', 'src/chess/tracker.js',
   'src/chess/types.js', 'src/chess/vendor/chess.js/chess.js',
