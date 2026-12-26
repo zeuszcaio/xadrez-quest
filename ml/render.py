@@ -124,7 +124,7 @@ def random_camera(rng, width, height, far=16):
     """Câmera em volta do tabuleiro, como alguém sentado olhando para ele."""
     for _ in range(100):
         f = width * rng.uniform(0.62, 0.95)
-        elev = np.radians(rng.uniform(32, 72))
+        elev = np.radians(rng.uniform(20, 75))
         side = rng.choice([0, 180, 90, 270], p=[0.4, 0.4, 0.1, 0.1])
         azim = np.radians(side + rng.uniform(-30, 30))
         dist = rng.uniform(10, far)

@@ -12,7 +12,8 @@ import render
 SPLITS = {"train": (5000, "mix", 0), "val": (100, "set", 1), "test": (200, "base", 2),
           "shifted": (100, "shifted", 3), "set": (200, "set", 4)}
 SET_SHARE = 0.7  # parte do treino que imita o jogo do usuário
-CORNER_JITTER = 0.06  # erro simulado dos cantos, em casas
+CORNER_JITTER = 0.06  # erro simulado de cada canto, em casas
+CORNER_SHIFT = 0.1  # erro comum aos 4 cantos (contorno deslocado, comum olhando de lado)
 
 
 def one(job):
@@ -24,7 +25,8 @@ def one(job):
     img, corners = render.render(rng, labels, variant)
     H = geometry.homography(corners)
     jittered = geometry.project(np.c_[H[:, 0], H[:, 1], H[:, 2]],
-                                np.array(geometry.BOARD_CORNERS) + rng.normal(0, CORNER_JITTER, (4, 2)))
+                                np.array(geometry.BOARD_CORNERS) + rng.normal(0, CORNER_JITTER, (4, 2))
+                                + rng.normal(0, CORNER_SHIFT, 2))
     return geometry.crops(img, jittered), labels
 
 

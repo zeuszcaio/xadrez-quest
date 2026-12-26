@@ -17,7 +17,7 @@ O modelo publicado (`src/model/pieces-synthetic.onnx`) não serve para uso real.
 ```sh
 pip install -r ml/requirements.txt
 python ml/make_data.py                              # ~10 min, ~9 GB
-python ml/train.py --classes 3 --boards 2500 --epochs 6   # ~9 min em 4 núcleos
+python ml/train.py --classes 3 --boards 2500 --epochs 7   # ~8 min em 4 núcleos
 python ml/evaluate.py
 node --test src/model/test/*.test.js
 python ml/tests/make_frame.py /tmp/quadro.jpg /tmp/quadro.json
@@ -57,3 +57,11 @@ olhando para elas. Borrão e erro de canto foram simulados. Nada foi medido no Q
 - ChessReD é CC BY-NC-SA 4.0 (sem uso comercial): não treinar com ele; no máximo, medir acerto
   (ver `docs/licencas.md`).
 - chesscog: o código é MIT, mas não achei a licença do dataset no OSF. Não usar até confirmar.
+
+## Olhar de lado e de outra altura
+
+Os recortes de treino imitam um contorno torto (cada canto ±0,06 casa mais um deslocamento
+comum de ±0,1) e a câmera varia de 20° a 75° acima da mesa. Em simulação (peças altas,
+calibração de frente a 50°), com o contorno certo não há casas erradas até 30° para os lados;
+olhando 30° mais baixo, cerca de 1 a 2 casas erradas. Com contorno 0,2 casa fora, fotos reais
+a 32° de lado dão 0,7 casa errada (antes 1,6). Nada disso foi medido no óculos.
