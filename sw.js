@@ -6,7 +6,7 @@ const FILES = [
   './', 'index.html', 'fase1.html',
   'src/ar/app.js', 'src/ar/camera-panel.js',
   'src/ar/pipeline.js', 'src/ar/vision-stub.js', 'src/ar/xr.js',
-  'src/chess/index.js', 'src/chess/board.js', 'src/chess/engine.js', 
+  'src/chess/index.js', 'src/chess/game.js', 'src/chess/board.js', 'src/chess/engine.js', 
   'src/chess/panel.js', 'src/chess/pieces.js', 'src/chess/rules.js', 'src/chess/tracker.js',
   'src/chess/types.js', 'src/chess/vendor/chess.js/chess.js',
   'src/chess/vendor/stockfish/stockfish-19-lite-single.js',
