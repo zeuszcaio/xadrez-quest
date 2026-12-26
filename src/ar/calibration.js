@@ -81,6 +81,29 @@ function poseAt(window, t) {
   return { p: a.p.map((v, n) => v + (b.p[n] - v) * (k - i)), q: mix(a.q, b.q, k - i) };
 }
 
+/**
+ * De onde a câmera vê o tabuleiro (graus) e para onde a altura vai na imagem (pixels).
+ * `azimuth`: 0 = do lado das brancas, positivo para o lado da coluna h. `elevation`: acima do
+ * plano (90 = de cima). `up[i]`: deslocamento na imagem de um ponto uma casa acima do canto i
+ * (a8, h8, h1, a1); null se algum ficar atrás da câmera.
+ */
+export function boardView(board, pose, camera, width, height) {
+  const lens = rotate(pose.q, [camera.tx, camera.ty, camera.tz]);
+  const d = [board.x, board.y, board.z].map((v, i) => pose.p[i] + lens[i] - v);
+  const c = Math.cos(board.angle), s = Math.sin(board.angle);
+  const right = d[0] * c - d[2] * s, near = d[0] * s + d[2] * c;
+  const up = boardCorners3D(board).map(([x, y, z]) => {
+    const base = project([x, y, z], pose, camera, width, height);
+    const top = project([x, y + board.size / 8, z], pose, camera, width, height);
+    return base && top && [top[0] - base[0], top[1] - base[1]];
+  });
+  return {
+    azimuth: Math.atan2(right, near) * 180 / Math.PI,
+    elevation: Math.atan2(d[1], Math.hypot(right, near)) * 180 / Math.PI,
+    up: up.every(Boolean) ? up : null,
+  };
+}
+
 /** Cantos a8, h8, h1, a1 no referencial da âncora (y para cima, a8→h8 em +x sem giro). */
 export function boardCorners3D({ x, y, z, angle, size }) {
   const h = size / 2, c = Math.cos(angle), s = Math.sin(angle);

@@ -4,6 +4,7 @@ import { createChess } from '../chess/index.js';
 import { createCameraPanel } from './camera-panel.js';
 import { createPipeline } from './pipeline.js';
 import { createTiming } from './timing.js';
+import { createAngles } from './angles.js';
 import { createSound } from './sound.js';
 import { createTracking } from './tracking.js';
 
@@ -11,6 +12,7 @@ const $ = (id) => document.getElementById(id);
 const camera = new Camera($('video'));
 const tracking = createTracking({ onFit: () => session?.board.save() });
 const timing = createTiming();
+const angles = createAngles();
 const sound = createSound();
 
 let chessVersion = 0;
@@ -37,6 +39,7 @@ const chess = createChess({
     position = message;
     if (message.mode !== 'game') return;
     timing.position(message, performance.now());
+    angles.position(message, performance.now());
     sound.position(message);
     // No início a partida só vira "confirmed" depois de vista, e o Modelo só lê depois de
     // calibrar: a posição inicial conhecida vai como confirmada (interfaces v4.1, startGame).
@@ -154,7 +157,7 @@ function showReport() {
   $('relatorio').hidden = false;
   const { calibration } = tracking;
   const camera = calibration?.trusted ? calibration.state.camera.latency * 1000 : null;
-  $('relatorio').value = `${tracking.report()}\n\n${timing.report(camera)}`;
+  $('relatorio').value = `${tracking.report()}\n\n${angles.report()}\n\n${timing.report(camera)}`;
 }
 
 const cameraPanel = createCameraPanel({
@@ -238,6 +241,7 @@ async function openCamera() {
         // Calibrado não há lado a confirmar (a calibração salva pode chegar depois da sugestão).
         if (tracking.calibrated) confirmSide = false;
         lastFrameId = message.frameId;
+        angles.corners(message);
         quad = message.corners;
         oriented = message.oriented;
         stable = message.stable;
@@ -254,6 +258,7 @@ async function openCamera() {
       onReading(message) {
         timing.reading(message, performance.now());
         if (!paused && !confirmSide) {
+          angles.reading(message, calibrating, performance.now());
           calibrating = false;
           chess.handle(message);
         }
