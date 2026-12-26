@@ -29,6 +29,11 @@ export function createBoardAnchor(session) {
       onHandle = save;
     },
 
+    /** O óculos recentrou o espaço. A âncora se corrige sozinha; sem ela, corrige-se aqui. */
+    recenter(transform) {
+      if (!anchor && transform) matrix.premultiply(new THREE.Matrix4().fromArray(transform.inverse.matrix));
+    },
+
     async restore(handle) {
       if (!handle || !session.restorePersistentAnchor) return false;
       try {

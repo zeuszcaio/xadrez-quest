@@ -3,12 +3,13 @@ import { Camera } from '../../camera.js';
 import { createChess } from '../chess/index.js';
 import { createCameraPanel } from './camera-panel.js';
 import { createPipeline } from './pipeline.js';
+import { createTiming } from './timing.js';
 import { createTracking } from './tracking.js';
 
 const $ = (id) => document.getElementById(id);
 const camera = new Camera($('video'));
 const tracking = createTracking({ onFit: () => session?.board.save() });
-let reseeded = 0; // última vez que a Visão foi reposicionada pela calibração
+const timing = createTiming();
 
 let chessVersion = 0;
 let cameraVersion = 0;
@@ -32,6 +33,7 @@ const chess = createChess({
     if (message.type !== 'position') return;
     position = message;
     if (message.mode !== 'game') return;
+    timing.position(message, performance.now());
     // No início a partida só vira "confirmed" depois de vista, e o Modelo só lê depois de
     // calibrar: a posição inicial conhecida vai como confirmada (interfaces v4.1, startGame).
     const start = !message.history.length;
@@ -87,7 +89,7 @@ function calibratedLines() {
   const summary = tracking.summary();
   const cases = (v) => (v === null ? '-' : `${v.toFixed(2)} casa`);
   const first = !session.board.tracked ? 'Procurando o lugar do tabuleiro…'
-    : tracking.moved ? 'O tabuleiro parece ter saído do lugar. Toque em "Recalibrar tabuleiro".'
+    : tracking.health === 'ruim' ? 'Sem a seta no tabuleiro: o ajuste não bate com a imagem. A leitura continua.'
       : paused ? 'Leitura pausada: arrume as peças e toque em "Retomar leitura".'
         : position?.options?.length ? 'Não sei qual foi o lance. Escolha no diagrama.'
           : calibrating ? (position?.history?.length ? RESUMING : 'Calibrando as cores: deixe a posição inicial à vista.')
@@ -141,7 +143,9 @@ function panelState() {
 
 function showReport() {
   $('relatorio').hidden = false;
-  $('relatorio').value = tracking.report();
+  const { calibration } = tracking;
+  const camera = calibration?.trusted ? calibration.state.camera.latency * 1000 : null;
+  $('relatorio').value = `${tracking.report()}\n\n${timing.report(camera)}`;
 }
 
 const cameraPanel = createCameraPanel({
@@ -215,15 +219,10 @@ async function openCamera() {
       camera,
       prior: (...frame) => tracking.frame(...frame),
       onCorners(raw) {
+        timing.corners(raw, performance.now());
         const message = tracking.calibrated ? tracking.corners(raw) : raw;
         // Calibrado não há lado a confirmar (a calibração salva pode chegar depois da sugestão).
         if (tracking.calibrated) confirmSide = false;
-        // Visão perdida com o ajuste pronto: devolve a ela os cantos previstos.
-        if (tracking.calibration?.trusted && message.source === 'pose' && message.stable
-          && !raw.corners && performance.now() - reseeded > 700) {
-          reseeded = performance.now();
-          pipeline.command(command('setCorners', { frameId: message.frameId, corners: message.corners }));
-        }
         lastFrameId = message.frameId;
         quad = message.corners;
         oriented = message.oriented;
@@ -233,11 +232,13 @@ async function openCamera() {
       },
       // O Modelo descobriu o lado pelas cores. No começo pede confirmação; no meio do jogo aplica.
       onWhiteSide({ frameId, whiteEdge }) {
-        if (oriented || tracking.calibrated || session?.board.marking) return;
+        if (tracking.calibrated) return tracking.setSide(frameId, whiteEdge);
+        if (oriented || session?.board.marking) return;
         confirmSide = !position?.history?.length;
         setWhiteSide(frameId, whiteEdge);
       },
       onReading(message) {
+        timing.reading(message, performance.now());
         if (!paused && !confirmSide) {
           calibrating = false;
           chess.handle(message);

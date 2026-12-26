@@ -36,12 +36,7 @@ export async function startXR({ panels, tracking, getHint, onFrame, onEnd }) {
       const hit = hitOf(controller);
       controller.userData.touched = false;
       if (hit?.grab) board.grab(hit.item, controller);
-      else if (!hit && real.marking) {
-        // Na mão, o ponto é a ponta do indicador; no controle, a ponta de onde sai o raio.
-        const tip = controller.userData.hand?.joints['index-finger-tip'];
-        controller.updateMatrixWorld();
-        controller.userData.touched = real.touch((tip ?? controller).getWorldPosition(new THREE.Vector3()));
-      }
+      else if (!hit && real.marking) controller.userData.touched = real.touch(tipOf(controller));
     });
     controller.addEventListener('select', () => {
       const hit = hitOf(controller);
@@ -56,6 +51,15 @@ export async function startXR({ panels, tracking, getHint, onFrame, onEnd }) {
     controller.addEventListener('squeezeend', () => board.release(controller));
     return controller;
   });
+
+  // Na mão, a polpa da ponta do indicador; no controle, a ponta de onde sai o raio.
+  function tipOf(controller) {
+    const joint = controller.userData.hand?.joints['index-finger-tip'];
+    controller.updateMatrixWorld();
+    const point = (joint ?? controller).getWorldPosition(new THREE.Vector3());
+    point.y -= joint?.jointRadius ?? 0;
+    return point;
+  }
 
   function hitOf(controller) {
     controller.updateMatrixWorld();
@@ -75,6 +79,7 @@ export async function startXR({ panels, tracking, getHint, onFrame, onEnd }) {
     if (needsPlacement && board.place(head, { reset })) needsPlacement = reset = false;
     if (frame) real.update(time, frame, renderer.xr.getReferenceSpace());
     onFrame(head);
+    real.preview(real.marking ? controllers.map(tipOf) : []);
     board.update(head, controllers);
     for (const controller of controllers) {
       const hit = hitOf(controller);

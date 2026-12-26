@@ -30,6 +30,14 @@ export function createBoardAR({ session, scene, tracking, getHint = () => null }
     scene.add(dot);
     return dot;
   });
+  // Onde o próximo toque vai cair, à vista enquanto marca: é a bolinha que encosta no canto.
+  const tips = [0, 1].map(() => {
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.005), new THREE.MeshBasicMaterial({ color: 0xffd23f }));
+    tip.visible = false;
+    scene.add(tip);
+    return tip;
+  });
+  let listening = null;
   const outline = new THREE.LineLoop(
     new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(12), 3)),
     new THREE.LineBasicMaterial({ color: 0x3ddc84 }),
@@ -40,8 +48,11 @@ export function createBoardAR({ session, scene, tracking, getHint = () => null }
   const arrow = createHintArrow(scene);
 
   function save() {
-    const state = tracking.calibration?.state;
-    if (handle && state) localStorage.setItem(STORAGE, JSON.stringify({ handle, board: state.board, camera: state.camera }));
+    const calibration = tracking.calibration;
+    if (!handle || !calibration) return;
+    // Guarda o tabuleiro tocado (o ajustado andaria um pouco a cada sessão) e a câmera só se boa.
+    const camera = calibration.trusted ? calibration.state.camera : undefined;
+    localStorage.setItem(STORAGE, JSON.stringify({ handle, board: tracking.board, camera }));
   }
 
   const stored = load();
@@ -59,7 +70,7 @@ export function createBoardAR({ session, scene, tracking, getHint = () => null }
 
     /** Texto para o painel enquanto marca, ou o aviso pendente. */
     message() {
-      if (touches) return `Toque o canto ${touches.length + 1} de 4 com a ponta do controle ou o indicador: ${STEPS[touches.length]}`;
+      if (touches) return `Toque o canto ${touches.length + 1} de 4 encostando a bolinha amarela no tabuleiro (controle ou indicador): ${STEPS[touches.length]}`;
       return problem;
     },
 
@@ -67,6 +78,14 @@ export function createBoardAR({ session, scene, tracking, getHint = () => null }
       problem = '';
       touches = touches ? null : [];
       dots.forEach((dot) => { dot.visible = false; });
+    },
+
+    /** Pontos (ou null) onde cada controle ou dedo tocaria agora. */
+    preview(points) {
+      tips.forEach((tip, i) => {
+        tip.visible = !!(touches && points[i]);
+        if (tip.visible) tip.position.copy(points[i]);
+      });
     },
 
     /** Um toque em `point` (espaço de referência). Devolve false se não estava marcando. */
@@ -77,6 +96,7 @@ export function createBoardAR({ session, scene, tracking, getHint = () => null }
       touches.push(point.toArray());
       if (touches.length < 4) return true;
       const { board, reason } = boardFromTouches(touches);
+      tracking.event(`toques: alturas ${touches.map((p) => (p[1] * 100).toFixed(1)).join(' / ')} cm (ordem a1, h1, h8, a8)${reason ? `, recusados: ${reason}` : ''}`);
       touches = null;
       dots.forEach((dot) => { dot.visible = false; });
       if (!board) {
@@ -94,6 +114,14 @@ export function createBoardAR({ session, scene, tracking, getHint = () => null }
     },
 
     update(time, frame, space) {
+      if (listening !== space) {
+        listening = space;
+        space.addEventListener?.('reset', (event) => {
+          anchor.recenter(event.transform);
+          tracking.poses.clear();
+          tracking.event('o óculos reiniciou o espaço de referência');
+        });
+      }
       tracked = anchor.placed && !!tracking.calibration && anchor.update(frame, space);
       const viewer = tracked && frame.getViewerPose(space);
       if (viewer) {
@@ -104,14 +132,19 @@ export function createBoardAR({ session, scene, tracking, getHint = () => null }
       }
       outline.visible = tracked;
       if (tracked) {
-        const { board } = tracking.calibration.state;
+        const { board } = tracking; // o tocado: o ajuste da câmera não desloca o desenho
         const attribute = outline.geometry.attributes.position;
         boardCorners3D(board).forEach((c, i) => attribute.setXYZ(i, ...c));
         attribute.needsUpdate = true;
         outline.matrix.copy(anchor.matrix);
       }
-      // Sem a seta se o tabuleiro saiu do lugar (a casa seria outra) ou enquanto recalibra.
-      arrow.update(tracked && !touches && !tracking.moved ? tracking.calibration.state.board : null, getHint(), anchor.matrix);
+      // Se a imagem deixou de concordar, o desenho pode estar no lugar errado: some.
+      const trustworthy = tracked && tracking.health !== 'ruim';
+      outline.visible = trustworthy;
+      // Sem a seta enquanto recalibra.
+      arrow.update(trustworthy && !touches ? tracking.board : null, getHint(), anchor.matrix);
+      const at = new THREE.Vector3().setFromMatrixPosition(anchor.matrix);
+      tracking.setAnchor(`${anchor.status}${tracked ? '' : ', não rastreada agora'}`, tracked ? at.toArray() : null);
     },
   };
 }

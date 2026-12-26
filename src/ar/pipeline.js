@@ -6,6 +6,7 @@ const MODEL_URL = new URL('../model/worker.js', import.meta.url);
 
 const STUCK_MS = 5000;
 const MIN_INTERVAL_MS = 150; // não vale esquentar o óculos com mais quadros que isso
+const WAIT_MODEL_MS = 600;   // quanto o envio espera o Modelo desocupar antes de mandar só à Visão
 
 export function createPipeline({ camera, prior, onCorners, onWhiteSide, onReading, onStatus }) {
   let frameId = 0;
@@ -68,6 +69,9 @@ export function createPipeline({ camera, prior, onCorners, onWhiteSide, onReadin
       }
       const { vision, model } = peers;
       if (vision.since || now - lastSent < MIN_INTERVAL_MS || !camera.source) return;
+      // Um quadro só para a Visão enquanto o Modelo termina a deixaria ocupada quando ele
+      // ficasse livre, e a leitura seguinte atrasaria um ciclo inteiro.
+      if (model.ready && model.since && now - lastSent < WAIT_MODEL_MS) return;
       lastSent = now;
       vision.since = now;
       const toModel = model.ready && !model.since;
