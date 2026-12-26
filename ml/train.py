@@ -12,14 +12,14 @@ def block(a, b):
 
 
 class PieceNet(nn.Module):
-    """Entrada: recortes [N,4,96,64] em 0..1. Saída de `forward`: logits das 13 classes."""
+    """Entrada: recortes [N,4,96,64] em 0..1. Saída: logits de 13 classes (tipo) ou 3 (vazia, branca, preta)."""
 
-    def __init__(self):
+    def __init__(self, classes=13):
         super().__init__()
         self.features = nn.Sequential(block(4, 16), block(16, 32), block(32, 64), block(64, 96),
                                       nn.Conv2d(96, 32, 1), nn.ReLU())
         self.head = nn.Sequential(nn.Flatten(), nn.Linear(32 * 6 * 4, 128), nn.ReLU(), nn.Dropout(0.2),
-                                  nn.Linear(128, 13))
+                                  nn.Linear(128, classes))
 
     def forward(self, x):
         return self.head(self.features((x - 0.5) * 2))
@@ -34,8 +34,13 @@ class Probabilities(nn.Module):
         return torch.softmax(self.net(x), 1)
 
 
-def load(data, name):
-    return np.load(f"{data}/{name}_x.npy", mmap_mode="r"), torch.from_numpy(np.load(f"{data}/{name}_y.npy"))
+def load(data, name, classes=13, boards=0):
+    x = np.load(f"{data}/{name}_x.npy", mmap_mode="r")
+    y = torch.from_numpy(np.load(f"{data}/{name}_y.npy"))
+    if classes == 3:  # 0 vazia, 1 branca, 2 preta
+        y = (y > 0).long() + (y > 6).long()
+    n = boards * 64 if boards else len(y)
+    return x[:n], y[:n]
 
 
 def augment(x):
@@ -62,13 +67,16 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", default="ml/data")
     ap.add_argument("--epochs", type=int, default=8)
-    ap.add_argument("--out", default="src/model/pieces-synthetic.onnx")
+    ap.add_argument("--classes", type=int, choices=(3, 13), default=13)
+    ap.add_argument("--boards", type=int, default=0, help="usar só os primeiros N tabuleiros de treino")
+    ap.add_argument("--out")
     args = ap.parse_args()
+    args.out = args.out or f"src/model/{'colors' if args.classes == 3 else 'pieces'}-synthetic.onnx"
     torch.manual_seed(0)
     torch.set_num_threads(4)
-    x, y = load(args.data, "train")
-    vx, vy = load(args.data, "val")
-    net = PieceNet()
+    x, y = load(args.data, "train", args.classes, args.boards)
+    vx, vy = load(args.data, "val", args.classes)
+    net = PieceNet(args.classes)
     batch = 256
     opt = torch.optim.AdamW(net.parameters(), 3e-3, weight_decay=0.02)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, 3e-3, total_steps=args.epochs * (len(y) // batch))
@@ -88,7 +96,7 @@ if __name__ == "__main__":
         print(f"época {epoch + 1}: perda {total / (len(y) // batch):.3f} | val: {mean:.2f} casas erradas "
               f"por posição, {ok:.0%} com até 1 | {time.time() - start:.0f}s", flush=True)
     net.eval()
-    torch.save(net.state_dict(), f"{args.data}/piecenet.pt")
+    torch.save(net.state_dict(), f"{args.data}/net{args.classes}.pt")
     torch.onnx.export(Probabilities(net), (torch.zeros(64, 4, 96, 64),), args.out, input_names=["crops"],
                       output_names=["probs"], dynamic_axes={"crops": {0: "n"}, "probs": {0: "n"}},
                       opset_version=17, dynamo=False)

@@ -8,13 +8,18 @@ import numpy as np
 import geometry
 import render
 
-SPLITS = {"train": (1500, "base", 0), "val": (100, "base", 1), "test": (200, "base", 2), "shifted": (100, "shifted", 3)}
+# nome: (tabuleiros, variante, semente)
+SPLITS = {"train": (5000, "mix", 0), "val": (100, "set", 1), "test": (200, "base", 2),
+          "shifted": (100, "shifted", 3), "set": (200, "set", 4)}
+SET_SHARE = 0.7  # parte do treino que imita o jogo do usuário
 CORNER_JITTER = 0.06  # erro simulado dos cantos, em casas
 
 
 def one(job):
     split_seed, variant, i = job
     rng = np.random.default_rng([split_seed, i])
+    if variant == "mix":
+        variant = "set" if rng.random() < SET_SHARE else "base"
     labels = render.random_position(rng)
     img, corners = render.render(rng, labels, variant)
     H = geometry.homography(corners)

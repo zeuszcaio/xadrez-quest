@@ -1,6 +1,6 @@
 // Ponta a ponta no Chromium: Worker + ONNX Runtime Web (WASM, uma thread).
 // Uso: node src/model/test/browser.mjs quadro.jpg quadro.json [pasta_vendor]
-// O JSON tem { corners, labels }; gere com `python ml/tests/make_frame.py`.
+// O JSON tem { corners, labels, fen }; gere com `python ml/tests/make_frame.py`.
 // Precisa do pacote `playwright` e do vendor/ da fase 1.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -27,12 +27,12 @@ const server = createServer(async (req, res) => {
   }
 });
 await new Promise((ok) => server.listen(0, ok));
-const { corners, labels } = JSON.parse(readFileSync(meta));
+const { corners, labels, fen } = JSON.parse(readFileSync(meta));
 const browser = await chromium.launch();
 const page = await browser.newPage();
 page.on('console', (m) => console.log('página:', m.text()));
 await page.goto(`http://localhost:${server.address().port}/`);
-const result = await page.evaluate(async (corners) => {
+const result = await page.evaluate(async ({ corners, fen }) => {
   const worker = new Worker('/src/model/worker.js', { type: 'module' });
   const messages = [];
   let notify = () => {};
@@ -48,22 +48,24 @@ const result = await page.evaluate(async (corners) => {
     }
   };
   await wait('modelReady');
+  worker.postMessage({ type: 'position', mode: 'game', status: 'confirmed', history: [], fen });
   const blob = await (await fetch('/frame')).blob();
   const runs = [];
-  for (let frameId = 1; frameId <= 5; frameId++) {
+  for (let frameId = 1; frameId <= 8; frameId++) {
     const bitmap = await createImageBitmap(blob);
     worker.postMessage({ type: 'frame', frameId, t: performance.now(), width: bitmap.width, height: bitmap.height, image: bitmap }, [bitmap]);
-    worker.postMessage({ type: 'boardCorners', frameId, t: performance.now(), corners, oriented: true, confidence: 1, source: 'manual' });
-    const reading = await wait('boardReading');
+    worker.postMessage({ type: 'boardCorners', frameId, t: performance.now(), corners, oriented: true, stable: true, confidence: 1, source: 'manual' });
     const done = await wait('frameDone');
-    runs.push({ reading, done });
+    // Os primeiros quadros só calibram: FrameDone sem BoardReading.
+    if (!done.dropped) runs.push({ reading: await wait('boardReading'), done });
   }
   return runs;
-}, corners);
+}, { corners, fen });
 const classes = [null, ...'PNBRQKpnbrqk'];
 const { reading, done } = result.at(-1);
-const wrong = reading.squares.filter((s, i) => s.piece !== classes[labels[i]]).length;
-const median = (key) => result.map((r) => r.reading.ms[key]).sort((a, b) => a - b)[2];
-console.log(JSON.stringify({ casasErradas: wrong, frameDone: done, preprocessoMs: Math.round(median('preprocess')), inferenciaMs: Math.round(median('inference')) }));
+const color = (c) => (c === null ? null : c === c.toUpperCase() ? 'w' : 'b');
+const wrong = reading.squares.filter((s, i) => s.color !== color(classes[labels[i]])).length;
+const median = (key) => result.map((r) => r.reading.ms[key]).sort((a, b) => a - b)[Math.floor(result.length / 2)];
+console.log(JSON.stringify({ leituras: result.length, casasErradas: wrong, frameDone: done, preprocessoMs: Math.round(median('preprocess')), inferenciaMs: Math.round(median('inference')) }));
 await browser.close();
 server.close();
