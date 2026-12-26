@@ -12,6 +12,7 @@ import * as ort from '../../vendor/ort/ort.webgpu.min.mjs';
 import { boardTensor, TENSOR_SHAPE } from './preprocess.js';
 import { boardReading } from './reading.js';
 import { createColorReader, orientCorners } from './color-reader.js';
+import { loadCalibration, saveCalibration } from './calibration-store.js';
 import { createFrameSlot } from './frame-slot.js';
 
 ort.env.wasm.wasmPaths = new URL('../../vendor/ort/', import.meta.url).href;
@@ -28,7 +29,9 @@ session.then(
 
 const tensor = new Float32Array(TENSOR_SHAPE.reduce((a, b) => a * b));
 let canvas = null;
-const reader = createColorReader();
+// A calibração de cor fica guardada no óculos: retomar a partida não pede outra.
+const reader = createColorReader({ save: saveCalibration });
+loadCalibration().then((saved) => reader.restore(saved));
 
 async function read(frame, corners) {
   const start = performance.now();
@@ -46,7 +49,7 @@ async function read(frame, corners) {
     const side = reader.whiteSide(output.probs.data);
     return side && { type: 'whiteSide', frameId: frame.frameId, ...side };
   }
-  const probs = reader.read(data, width, height, corners.corners, output.probs.data);
+  const probs = reader.read(data, width, height, corners.corners, output.probs.data, corners.occluded);
   if (!probs) return null;
   const reading = boardReading(probs, frame.frameId, frame.t);
   // Campo extra, só para medir no óculos.
