@@ -12,6 +12,7 @@ export function createPipeline({ camera, prior, onCorners, onWhiteSide, onReadin
   let frameId = 0;
   let lastSent = 0;
   const status = { model: 'carregando', vision: 'ok', ms: null };
+  const kept = new Map(); // frameId -> cópia do quadro dado ao Modelo, para o diagnóstico
   let reference = null; // última Position confirmada, para o Modelo (interfaces v4.1)
 
   const peers = {
@@ -80,7 +81,7 @@ export function createPipeline({ camera, prior, onCorners, onWhiteSide, onReadin
       let bitmaps;
       try {
         bitmaps = await Promise.all(
-          (toModel ? [vision, model] : [vision]).map(() => createImageBitmap(camera.source)),
+          (toModel ? [vision, model, 'diagnóstico'] : [vision]).map(() => createImageBitmap(camera.source)),
         );
       } catch {
         vision.since = 0; // o quadro foi fechado no meio da cópia; tenta no próximo
@@ -88,12 +89,27 @@ export function createPipeline({ camera, prior, onCorners, onWhiteSide, onReadin
         return;
       }
       frameId++;
+      if (toModel) {
+        kept.set(frameId, bitmaps.pop());
+        if (kept.size > 3) {
+          const [old, image] = kept.entries().next().value;
+          image.close();
+          kept.delete(old);
+        }
+      }
       const expected = prior?.(frameId, now, width, height);
       if (expected) vision.worker.postMessage(expected);
       (toModel ? [model, vision] : [vision]).forEach((peer) => {
         const image = bitmaps.pop();
         peer.worker.postMessage({ type: 'frame', frameId, t: now, width, height, image }, [image]);
       });
+    },
+
+    /** O quadro que o Modelo leu; quem pega passa a ser o dono (e o fecha). */
+    takeFrame(id) {
+      const image = kept.get(id);
+      kept.delete(id);
+      return image;
     },
 
     /** Posição confirmada do modo partida: referência para a leitura de cor. */

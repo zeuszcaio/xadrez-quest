@@ -2,7 +2,7 @@
 // previsto. A previsão pela pose só dá o lado do tabuleiro, ajuda a Visão quando o ajuste é bom
 // e cobre falhas na tela. Ajuste que discorda da imagem é descartado sozinho.
 // Sem dependência do navegador.
-import { STILL_SPEED, createCalibration, createPoseBuffer } from './calibration.js';
+import { STILL_SPEED, boardView, createCalibration, createPoseBuffer } from './calibration.js';
 
 const BLUR_SPEED = 1.0;    // rad/s (≈57°/s): acima disso o quadro sai borrado
 const FIT_EVERY = 1500;    // ms entre ajustes
@@ -134,7 +134,10 @@ export function createTracking({ onFit } = {}) {
     frame(frameId, t, width, height) {
       if (!calibration) return null;
       const predicted = predict(t, width, height);
-      frames.set(frameId, { t, width, height, predicted });
+      const pose = poses.at(t - calibration.state.camera.latency * 1000);
+      // Pelo tabuleiro tocado e pela lente ajustada: vale mesmo antes de o ajuste ficar bom.
+      const view = pose && boardView(touched, pose, calibration.state.camera, width, height);
+      frames.set(frameId, { t, width, height, predicted, view });
       if (frames.size > 30) frames.delete(frames.keys().next().value);
       if (!predicted || !calibration.trusted || health === 'ruim') return null;
       counts.prior++;
@@ -145,7 +148,7 @@ export function createTracking({ onFit } = {}) {
     corners(message) {
       const frame = frames.get(message.frameId);
       if (!calibration || !frame) return { ...message, corners: null, oriented: false, stable: false };
-      const { predicted, t, width, height } = frame;
+      const { predicted, t, width, height, view = null } = frame;
       const at = t - calibration.state.camera.latency * 1000;
       const speed = poses.speed(at);
       const blurred = speed > BLUR_SPEED;
@@ -163,7 +166,7 @@ export function createTracking({ onFit } = {}) {
         // Só para a tela: a previsão de um ajuste bom cobre a falha. Nada é lido dela.
         const inside = predicted?.every(([x, y]) => x > 0 && y > 0 && x < width && y < height);
         const show = inside && calibration.trusted && health === 'bom';
-        return { ...message, corners: show ? predicted : null, oriented: show, source: 'pose', residualPx: null, stable: false };
+        return { ...message, corners: show ? predicted : null, oriented: show, source: 'pose', residualPx: null, stable: false, view };
       }
       counts.linhas++;
 
@@ -176,7 +179,7 @@ export function createTracking({ onFit } = {}) {
       if (!best) {
         counts.semLado++;
         // O Modelo descobre o lado pelas cores e devolve em setSide().
-        return { ...message, oriented: false, source: 'lines', residualPx: null, stable: !blurred && !rejected };
+        return { ...message, oriented: false, source: 'lines', residualPx: null, stable: !blurred && !rejected, view };
       }
       last = { corners: best.corners, t };
 
@@ -206,7 +209,7 @@ export function createTracking({ onFit } = {}) {
       }
       return {
         ...message, corners: best.corners, oriented: true, source: 'lines',
-        residualPx: near ? near.distance : null, stable: usable,
+        residualPx: near ? near.distance : null, stable: usable, view,
       };
     },
 

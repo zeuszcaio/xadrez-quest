@@ -46,3 +46,11 @@ test('a imagem manda: linhas longe do previsto são lidas e a previsão sozinha 
   tracking.nudge(-0.004);
   assert.equal(tracking.board.y, -0.004);
 });
+
+test('cada quadro calibrado leva o ângulo e a direção da altura das peças', () => {
+  const { view } = run({});
+  assert.ok(Math.abs(view.azimuth) < 0.01);
+  assert.ok(view.elevation > 30 && view.elevation < 70);
+  assert.equal(view.up.length, 4);
+  for (const [, dy] of view.up) assert.ok(dy < 0);
+});

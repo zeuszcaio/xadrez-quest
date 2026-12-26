@@ -1,12 +1,12 @@
 // Guarda tudo em cache na primeira abertura, para funcionar em modo avião.
 // Mude VERSION sempre que algum arquivo mudar.
 // Cada pasta publicada usa um prefixo próprio: não apaga o cache das outras, que dividem a origem.
-const VERSION = 'xqtt-v1';
+const VERSION = 'xqtt-v4';
 const FILES = [
   './', 'index.html', 'fase1.html',
   'src/ar/app.js', 'src/ar/camera-panel.js',
   'src/ar/pipeline.js', 'src/ar/xr.js', 'src/ar/panels.js', 'src/ar/board-ar.js', 'src/ar/anchor.js',
-  'src/ar/calibration.js', 'src/ar/hint-arrow.js', 'src/ar/tracking.js', 'src/ar/timing.js', 'src/ar/sound.js',
+  'src/ar/calibration.js', 'src/ar/hint-arrow.js', 'src/ar/tracking.js', 'src/ar/timing.js', 'src/ar/sound.js', 'src/ar/angles.js', 'src/ar/diagnostic.js',
   'src/vision/finder.js', 'src/vision/homography.js', 'src/vision/image.js', 'src/vision/lines.js', 'src/vision/locator.js', 'src/vision/markers.js', 'src/vision/stability.js', 'src/vision/vendor/aruco.js', 'src/vision/vendor/cv.js', 'src/vision/worker.js',
   'src/chess/index.js', 'src/chess/game.js', 'src/chess/board.js', 'src/chess/engine.js', 
   'src/chess/panel.js', 'src/chess/pieces.js', 'src/chess/rules.js', 'src/chess/tracker.js',
