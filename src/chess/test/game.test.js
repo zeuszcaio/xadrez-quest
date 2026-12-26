@@ -16,16 +16,26 @@ function random(seed) {
   };
 }
 
-function setup(fen, { noise = 0, seed = 1, stuck = {} } = {}) {
+const light = (i) => (Math.floor(i / 8) + (i % 8)) % 2 === 0;
+
+function setup(fen, { noise = 0, seed = 1, stuck = {}, whiteAsBlack = 0, pieceAsEmpty = 0 } = {}) {
   const game = new GameTracker();
   if (fen) assert.equal(game.start(fen), null);
   const rand = random(seed);
   let frameId = 0;
-  const see = (placement, n = 14) => {
+  const see = (placement, n = 20) => {
     for (let k = 0; k < n; k++) {
       const override = {};
       for (let i = 0; i < 64; i++) {
         if (rand() < noise) override[squareName(i)] = [[null, 'P', 'p'][Math.floor(rand() * 3)], 0.4 + 0.6 * rand()];
+      }
+      for (const [i, piece] of fromPlacement(placement).entries()) {
+        if (piece && piece === piece.toUpperCase() && light(i) && rand() < whiteAsBlack) {
+          override[squareName(i)] = ['p', 0.4 + 0.6 * rand()];
+        }
+      }
+      for (const [i, piece] of fromPlacement(placement).entries()) {
+        if (piece && rand() < pieceAsEmpty) override[squareName(i)] = [null, 0.4 + 0.6 * rand()];
       }
       for (const [square, piece] of Object.entries(stuck)) override[square] = [piece, 0.9];
       game.push(colorReading(placement.split(' ')[0], { frameId: ++frameId, override }));
@@ -53,15 +63,26 @@ function play(fen, sans, options) {
   const { game, see } = setup(fen, options);
   const chess = new Chess(fen ?? START_FEN);
   see(chess.fen());
+  let asked = 0;
   for (const san of sans) {
     const move = chess.move(san);
     for (const step of stages(move).slice(0, -1)) see(step, 9);
-    const state = see(move.after);
-    assert.equal(state.history.at(-1), move.san, `${san}: ${state.reason}`);
+    let state = see(move.after);
+    // Quando a cor não basta, o módulo pergunta; o certo precisa estar entre as opções.
+    // Com ruído pode demorar; quando a cor não basta, o módulo pergunta.
+    for (let wait = 0; wait < 4 && state.history.length < chess.history().length; wait++) {
+      state = see(move.after, 15);
+      if (options?.mayAsk && state.options.includes(move.san)) {
+        game.playMove(move.from + move.to + (move.promotion ?? ''));
+        asked++;
+        state = see(move.after);
+      }
+    }
+    assert.equal(state.history.join(), chess.history().join(), `${san}: ${state.reason}`);
     assert.equal(state.status, 'confirmed', `${san}: ${state.reason}`);
   }
   assert.equal(game.fen.split(' ')[0], chess.fen().split(' ')[0]);
-  return { game, see, chess };
+  return { game, see, chess, asked };
 }
 
 // Ópera de Morphy (1858): capturas, roque grande e mate.
@@ -74,6 +95,31 @@ test('partida inteira com lances em etapas', () => {
 
 test('partida inteira com 2% das casas lidas errado a cada quadro', () => {
   for (const seed of [2, 3, 4]) play(null, OPERA, { noise: 0.02, seed });
+});
+
+test('erro do leitor atual: branca em casa clara lida como preta em 45% das leituras', () => {
+  let asked = 0;
+  for (let seed = 1; seed <= 20; seed++) {
+    asked += play(null, OPERA, { whiteAsBlack: 0.45, seed, noise: 0.01, mayAsk: true }).asked;
+  }
+  assert.ok(asked < 20 * OPERA.length * 0.05, `perguntou ${asked} vezes`);
+});
+
+test('mesmo erro em 60% das leituras, sempre nas mesmas casas', () => {
+  let asked = 0;
+  for (let seed = 1; seed <= 10; seed++) asked += play(null, OPERA, { whiteAsBlack: 0.6, seed, mayAsk: true }).asked;
+  assert.ok(asked < 10 * OPERA.length * 0.1, `perguntou ${asked} vezes`);
+});
+
+test('erro do leitor por referência (PR 8): peça lida como vazia de vez em quando', () => {
+  for (let seed = 1; seed <= 10; seed++) play(null, OPERA, { pieceAsEmpty: 0.02, seed });
+});
+
+test('cores trocadas na calibração não passam', () => {
+  const { see } = setup();
+  const state = see('RNBQKBNR/PPPPPPPP/8/8/8/8/pppppppp/rnbqkbnr');
+  assert.equal(state.status, 'uncertain');
+  assert.match(state.reason, /cores não conferem/);
 });
 
 test('roque pequeno, en passant e promoção', () => {
@@ -138,7 +184,8 @@ test('casa de chegada em dúvida: pergunta entre as capturas possíveis', () => 
   const fen = '4k3/8/8/2p1p3/3P4/8/8/4K3 w - - 0 1';
   const game = new GameTracker();
   game.start(fen);
-  for (let i = 1; i <= 40; i++) {
+  for (let i = 1; i <= 14; i++) game.push(colorReading(fen.split(' ')[0], { frameId: i }));
+  for (let i = 15; i <= 60; i++) {
     game.push(colorReading('4k3/8/8/2p1p3/8/8/8/4K3', {
       frameId: i, override: { c5: [i % 2 ? 'P' : 'p', 0.9], e5: [i % 2 ? 'P' : 'p', 0.9] },
     }));
@@ -151,7 +198,7 @@ test('casa de chegada em dúvida: pergunta entre as capturas possíveis', () => 
 
 test('casa sempre mal lida: o usuário informa o lance e a partida segue', () => {
   const { game, see } = setup(null, { stuck: { e4: null } });
-  see(START_FEN);
+  assert.equal(see(START_FEN).status, 'confirmed');
   const state = see('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR', 40);
   assert.ok(state.options.includes('e4'), String(state.options));
   assert.equal(game.playMove('e2e4'), true);
@@ -170,7 +217,11 @@ test('promoção: assume dama e o usuário troca', () => {
 test('mão sobre o tabuleiro não vira lance, e fora da vista a posição fica', () => {
   const { game, see } = setup();
   see(START_FEN);
-  const state = see('rnbqkbnr/pppppppp/8/8/2pppp2/2pppp2/PPPPPPPP/RNBQKBNR', 40);
+  // Poucos quadros de mão são ignorados; parada, ela deixa a posição em dúvida.
+  const hand = 'rnbqkbnr/pppppppp/8/2pppp2/2pppp2/2pppp2/PPPPPPPP/RNBQKBNR';
+  assert.equal(see(hand, 10).status, 'confirmed');
+  see(START_FEN);
+  const state = see(hand, 60);
   assert.deepEqual([state.status, state.history], ['uncertain', []]);
   see(START_FEN);
   game.push(colorReading(START_FEN.split(' ')[0], { frameId: 9000 }));
@@ -187,7 +238,7 @@ test('pelas mensagens e pelo painel: dica, lance detectado, toque e voltar', asy
   const chess = createChess({ engine, onMessage: (m) => sent.push(m) });
   let frame = 0;
   const see = async (placement) => {
-    for (let i = 0; i < 14; i++) chess.handle(colorReading(placement, { frameId: ++frame }));
+    for (let i = 0; i < 20; i++) chess.handle(colorReading(placement, { frameId: ++frame }));
     await new Promise((r) => setTimeout(r, 5));
   };
   await see(START_FEN.split(' ')[0]);
