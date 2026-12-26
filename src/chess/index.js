@@ -9,6 +9,17 @@ import { PANEL_HEIGHT, PANEL_WIDTH, drawPanel, hitTest } from './panel.js';
 
 export { PANEL_WIDTH, PANEL_HEIGHT, ENGINE_URL };
 
+export const SAVE_KEY = 'xadrez-quest:partida';
+
+// O acesso ao localStorage pode lançar erro (cookies bloqueados); no Node ele não existe.
+function defaultStorage() {
+  try {
+    return globalThis.window?.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * @param {object} [options]
  * @param {(message: import('./types.js').Position|import('./types.js').MoveHint|
@@ -18,9 +29,10 @@ export { PANEL_WIDTH, PANEL_HEIGHT, ENGINE_URL };
  * @param {Engine} [options.engine]
  * @param {number} [options.movetime] tempo de cálculo por posição, em ms
  * @param {"game"|"free"} [options.mode] partida (cores e lances legais) ou leitura por tipo de peça
+ * @param {Storage|null} [options.storage] onde a partida é salva (padrão: localStorage; null = não salvar)
  * @param {object} [options.tracker] ajustes da confirmação (ver game.js e tracker.js)
  */
-export function createChess({ onMessage, canvas, onDraw, engine, movetime = 800, mode = 'game', tracker } = {}) {
+export function createChess({ onMessage, canvas, onDraw, engine, movetime = 800, mode = 'game', tracker, storage = defaultStorage() } = {}) {
   engine ??= new Engine();
   let state = mode === 'free' ? new Tracker(tracker) : new GameTracker(tracker);
   if (canvas) Object.assign(canvas, { width: PANEL_WIDTH, height: PANEL_HEIGHT });
@@ -33,6 +45,37 @@ export function createChess({ onMessage, canvas, onDraw, engine, movetime = 800,
   let selected = null;
   let flipped = false;
   let key = '';
+  let confirmNew = false; // "Nova partida" apaga a salva: pede um segundo toque
+  let stored = '';
+
+  // A partida salva como está agora; `orientation` é o lado de baixo do diagrama.
+  const snapshot = () => (mode === 'game'
+    ? JSON.stringify({ ...state.save(), orientation: flipped ? 'black' : 'white' }) : '');
+
+  function persist() {
+    if (mode !== 'game') return;
+    const data = snapshot();
+    if (data === stored) return;
+    stored = data;
+    try {
+      storage?.setItem(SAVE_KEY, data);
+    } catch { /* armazenamento cheio ou bloqueado: a partida segue sem salvar */ }
+  }
+
+  // Retoma a partida salva, se houver uma que este código entenda.
+  function load() {
+    if (mode !== 'game') return false;
+    let saved;
+    try {
+      saved = JSON.parse(storage?.getItem(SAVE_KEY) ?? 'null');
+    } catch {
+      return false;
+    }
+    if (!saved || !state.restore(saved)) return false;
+    flipped = saved.orientation === 'black';
+    selected = null;
+    return true;
+  }
 
   // Emite uma Position nova quando algo mudou: apaga a dica, para o motor e só então recalcula.
   function update() {
@@ -54,6 +97,7 @@ export function createChess({ onMessage, canvas, onDraw, engine, movetime = 800,
       return;
     }
     positionId++;
+    if (positionId > 1) persist(); // a primeira é a de abertura: não sobrescreve o que há salvo
     engine.cancel();
     hint = null;
     const over = !next.problem && next.turn ? gameOver(next.fen) : null;
@@ -100,7 +144,7 @@ export function createChess({ onMessage, canvas, onDraw, engine, movetime = 800,
     const targets = playing && selected ? destinations(position.fen, selected) : [];
     const last = playing ? state.stack.at(-1).uci : null;
     return {
-      mode, position, hint, selected, targets, flipped,
+      mode, position, hint, selected, targets, flipped, confirmNew,
       message: position.reason ?? note,
       canUndo: playing && state.stack.length > 1,
       promotion: last?.length === 5 ? last : null,
@@ -128,8 +172,15 @@ export function createChess({ onMessage, canvas, onDraw, engine, movetime = 800,
         selected = null;
         key = '';
         position = null;
-        break;
+        update();
+        persist();
+        return;
       }
+      case 'resumeGame':
+        if (!load()) return;
+        key = '';
+        position = null;
+        break;
       case 'playMove': if (!game || !state.playMove(command.uci)) return; break;
       case 'undoMove': if (!game || !state.undoMove()) return; break;
       case 'setTurn': state.setTurn(command.turn); break;
@@ -151,6 +202,8 @@ export function createChess({ onMessage, canvas, onDraw, engine, movetime = 800,
   const command = (name, data) => run({ type: 'command', name, ...data });
 
   function act(hit) {
+    const asked = confirmNew;
+    confirmNew = false;
     if (hit.type === 'square') {
       if (selected && mode === 'game' && destinations(position.fen, selected).includes(hit.square)) {
         const from = selected;
@@ -159,11 +212,17 @@ export function createChess({ onMessage, canvas, onDraw, engine, movetime = 800,
         const promotes = piece?.toLowerCase() === 'p' && (hit.square[1] === '8' || hit.square[1] === '1');
         command('playMove', { uci: from + hit.square + (promotes ? 'q' : '') });
       } else selected = selected === hit.square ? null : hit.square;
-    } else if (hit.type === 'flip') flipped = !flipped;
+    } else if (hit.type === 'flip') {
+      flipped = !flipped;
+      persist();
+    }
     else if (hit.type === 'turn') command('setTurn', { turn: hit.turn });
     else if (hit.type === 'clear') {
       for (const square of position.corrected) command('clearPiece', { square });
-    } else if (hit.type === 'new') command('startGame');
+    } else if (hit.type === 'new') {
+      if (asked || !position.history.length) command('startGame');
+      else confirmNew = true;
+    }
     else if (hit.type === 'undo') command('undoMove');
     else if (hit.type === 'accept') { state.accept(); update(); }
     else if (hit.type === 'choice') {
@@ -177,6 +236,8 @@ export function createChess({ onMessage, canvas, onDraw, engine, movetime = 800,
     }
   }
 
+  stored = snapshot();
+  load();
   update();
 
   return {

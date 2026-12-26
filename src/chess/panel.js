@@ -26,9 +26,10 @@ function buttons(view) {
   turn('w', 'Brancas', SIDE.x);
   turn('b', 'Pretas', SIDE.x + 168);
   if (mode === 'game') {
-    add('Voltar lance', { type: 'undo' }, SIDE.x, 354, 160, 68, view.canUndo ? undefined : '#1b1f25');
+    add('Desfazer', { type: 'undo' }, SIDE.x, 354, 160, 68, view.canUndo ? undefined : '#1b1f25');
     add('Virar', { type: 'flip' }, SIDE.x + 168, 354, 160, 68);
-    add('Nova partida', { type: 'new' }, SIDE.x, 430, 160, 68);
+    add(view.confirmNew ? 'Apagar partida?' : 'Nova partida', { type: 'new' }, SIDE.x, 430, 160, 68,
+      view.confirmNew ? '#8a2f2f' : undefined);
     if (position.status === 'uncertain') add('Está certo', { type: 'accept' }, SIDE.x + 168, 430, 160, 68);
   } else {
     add('Virar diagrama', { type: 'flip' }, SIDE.x, 354, SIDE.w, 68);
@@ -73,7 +74,7 @@ export function hitTest(x, y, view) {
  * @param {CanvasRenderingContext2D} ctx
  * @param {{mode: "game"|"free", position: any, hint: import('./types.js').MoveHint|null, message: string,
  *          selected: string|null, targets: string[], flipped: boolean, canUndo: boolean,
- *          promotion: string|null}} view
+ *          promotion: string|null, confirmNew?: boolean}} view
  */
 export function drawPanel(ctx, view) {
   const { position, hint, selected, flipped } = view;
@@ -112,8 +113,8 @@ export function drawPanel(ctx, view) {
   else {
     const help = view.mode === 'game'
       ? 'Toque a peça e o destino para informar um lance.' : 'Aponte para uma casa para corrigir a peça.';
-    wrap(ctx, help, SIDE.x, 540, SIDE.w, 30);
-    if (position.history?.length) wrap(ctx, lastMoves(position.history), SIDE.x, 640, SIDE.w, 32);
+    wrap(ctx, help, SIDE.x, 528, SIDE.w, 30);
+    if (position.history?.length) drawHistory(ctx, position.history);
   }
 
   ctx.textAlign = 'left';
@@ -123,13 +124,20 @@ export function drawPanel(ctx, view) {
   ctx.fillText(view.message, LEFT, 930, 8 * SIZE);
 }
 
-// Os últimos lances numerados, como em súmula: "11. Cf3 Cc6".
-function lastMoves(history) {
+// Súmula em duas colunas, "11. Cf3 Cc6"; quando não cabe, ficam os lances mais recentes.
+function drawHistory(ctx, history) {
   const pairs = [];
   for (let i = 0; i < history.length; i += 2) {
     pairs.push(`${i / 2 + 1}. ${history.slice(i, i + 2).map(sanPt).join(' ')}`);
   }
-  return pairs.slice(-6).join('  ');
+  const rows = 9;
+  const hidden = Math.max(0, pairs.length - 2 * rows);
+  const shown = pairs.slice(hidden);
+  ctx.font = '21px system-ui, sans-serif';
+  ctx.fillText(hidden ? `Lances (do ${hidden + 1}º em diante):` : 'Lances:', SIDE.x, 610);
+  const column = Math.max(rows, Math.ceil(shown.length / 2));
+  shown.forEach((pair, i) => ctx.fillText(pair, SIDE.x + Math.floor(i / column) * 168,
+    644 + (i % column) * 31, 160));
 }
 
 function drawBoard(ctx, { position, selected, flipped, targets = [] }) {

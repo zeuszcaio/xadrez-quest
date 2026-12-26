@@ -26,6 +26,15 @@ Começa na posição inicial (ou no `fen` de `startGame`) e deduz cada lance só
   Também dá para tocar a peça e o destino, voltar o lance ou dizer "Está certo" (erro de leitura).
 - Promoção assume dama e oferece a troca. Peça que falta no conjunto: toque a casa e escolha "Vazia".
 
+## Histórico e retomada
+
+A cada mudança a partida é salva no `localStorage` (`xadrez-quest:partida`): posição de partida,
+lances, vez, correções e orientação do diagrama. Ao recarregar, `createChess` a retoma sozinho; o
+comando `resumeGame` faz o mesmo. A posição retomada vale de saída, para o Modelo calibrar, e a
+primeira leitura mostra as casas que não batem. "Nova partida" pede um segundo toque.
+
+Casa lida com `pColor: 0` (coberta) mantém o último valor confirmado.
+
 ## Modo livre (`mode: 'free'`, para depois)
 
 - A vez começa desconhecida e sem ela não há dica. Depois de um lance legal ela passa sozinha.
