@@ -5,6 +5,7 @@ import { createCameraPanel } from './camera-panel.js';
 import { createPipeline } from './pipeline.js';
 import { createTiming } from './timing.js';
 import { createAngles } from './angles.js';
+import { createDiagnostic } from './diagnostic.js';
 import { createSound } from './sound.js';
 import { createTracking } from './tracking.js';
 
@@ -13,6 +14,7 @@ const camera = new Camera($('video'));
 const tracking = createTracking({ onFit: () => session?.board.save() });
 const timing = createTiming();
 const angles = createAngles();
+const diagnostic = createDiagnostic();
 const sound = createSound();
 
 let chessVersion = 0;
@@ -39,7 +41,9 @@ const chess = createChess({
     position = message;
     if (message.mode !== 'game') return;
     timing.position(message, performance.now());
-    angles.position(message, performance.now());
+    const problem = angles.position(message, performance.now());
+    if (problem) diagnostic.problem(problem, { fen: message.fen, history: message.history });
+    $('baixar').hidden = !diagnostic.ready;
     sound.position(message);
     // No início a partida só vira "confirmed" depois de vista, e o Modelo só lê depois de
     // calibrar: a posição inicial conhecida vai como confirmada (interfaces v4.1, startGame).
@@ -119,6 +123,7 @@ function buttons() {
       { id: 'pause', label: paused ? 'Retomar leitura' : 'Pausar leitura', active: paused },
       { id: 'sound', label: sound.enabled ? 'Som: ligado' : 'Som: desligado' },
       { id: 'report', label: 'Copiar relatório' },
+      { id: 'diagnostic', label: 'Salvar diagnóstico' },
       { id: 'resolution', label: $('resolucao').value.replace('x', '×') },
       { id: 'exit', label: 'Sair do AR' },
     ];
@@ -202,6 +207,13 @@ async function onButton(id) {
       ?? 'Não deu para copiar aqui: o relatório está na página, fora do AR.';
     setTimeout(() => { note = ''; }, 4000);
   }
+  if (id === 'diagnostic') {
+    note = diagnostic.save({ fen: position?.fen ?? null, history: position?.history ?? [] })
+      ? 'Diagnóstico guardado. Saia do AR e toque em "Baixar diagnóstico".'
+      : 'Ainda não houve leitura do tabuleiro.';
+    $('baixar').hidden = !diagnostic.ready;
+    setTimeout(() => { note = ''; }, 6000);
+  }
   if (id === 'mark') await cameraPanel.startMarking(lastFrameId);
   if (id === 'pause') paused = !paused;
   if (id === 'confirm') confirmSide = false;
@@ -242,6 +254,7 @@ async function openCamera() {
         if (tracking.calibrated) confirmSide = false;
         lastFrameId = message.frameId;
         angles.corners(message);
+        diagnostic.corners(message);
         quad = message.corners;
         oriented = message.oriented;
         stable = message.stable;
@@ -257,6 +270,7 @@ async function openCamera() {
       },
       onReading(message) {
         timing.reading(message, performance.now());
+        diagnostic.reading(message, pipeline.takeFrame(message.frameId));
         if (!paused && !confirmSide) {
           angles.reading(message, calibrating, performance.now());
           calibrating = false;
@@ -321,6 +335,15 @@ function click(target, event) {
 
 $('abrir').addEventListener('click', openCamera);
 $('ar').addEventListener('click', enterAR);
+$('baixar').addEventListener('click', () => {
+  showReport();
+  const file = new Blob([diagnostic.file({ report: $('relatorio').value })], { type: 'application/json' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(file);
+  link.download = `diagnostico-xadrez-${new Date().toISOString().slice(0, 19).replaceAll(':', '-')}.json`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+});
 $('resolucao').addEventListener('change', () => { if (camera.stream) openCamera(); });
 $('camera').addEventListener('click', (e) => { click(cameraPanel, e); redraw(); });
 chessCanvas.addEventListener('click', (e) => click(chess, e));

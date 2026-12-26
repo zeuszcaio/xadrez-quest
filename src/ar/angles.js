@@ -63,8 +63,10 @@ export function createAngles(storage = globalThis.localStorage) {
       before = next;
       if (!old) return;
       const at = current && reference ? band(current) : null;
+      const noted = [];
       const note = (text) => {
         if (at) at.problems++;
+        noted.push(text);
         events.push(`${Math.round((now - start) / 1000)}s: ${text}. ${where(current)}`);
         if (events.length > KEEP) events.shift();
       };
@@ -74,6 +76,7 @@ export function createAngles(storage = globalThis.localStorage) {
       if (next.plies < old.plies) note(`lance desfeito (voltou para ${next.plies})`);
       if (next.corrected > old.corrected) note(`casa corrigida à mão (${message.corrected.join(' ')})`);
       if (next.plies > old.plies && at) at.moves += next.plies - old.plies;
+      return noted.length ? noted.join('; ') : null;
     },
 
     report() {
