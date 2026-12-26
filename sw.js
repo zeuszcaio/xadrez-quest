@@ -1,11 +1,11 @@
 // Guarda tudo em cache na primeira abertura, para funcionar em modo avião.
 // Mude VERSION sempre que algum arquivo mudar.
-// Prefixo próprio (xqp-): não apaga o cache da página da fase 1, que divide a origem.
-const VERSION = 'xqp-partida-v3';
+// Cada pasta publicada usa um prefixo próprio: não apaga o cache das outras, que dividem a origem.
+const VERSION = 'xqe1-v1';
 const FILES = [
   './', 'index.html', 'fase1.html',
   'src/ar/app.js', 'src/ar/camera-panel.js',
-  'src/ar/pipeline.js', 'src/ar/xr.js',
+  'src/ar/pipeline.js', 'src/ar/xr.js', 'src/ar/panels.js',
   'src/vision/finder.js', 'src/vision/homography.js', 'src/vision/image.js', 'src/vision/lines.js', 'src/vision/locator.js', 'src/vision/markers.js', 'src/vision/stability.js', 'src/vision/vendor/aruco.js', 'src/vision/vendor/cv.js', 'src/vision/worker.js',
   'src/chess/index.js', 'src/chess/game.js', 'src/chess/board.js', 'src/chess/engine.js', 
   'src/chess/panel.js', 'src/chess/pieces.js', 'src/chess/rules.js', 'src/chess/tracker.js',
@@ -35,7 +35,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('xqp-') && k !== VERSION).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('xqe1-') && k !== VERSION).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
