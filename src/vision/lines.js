@@ -4,7 +4,7 @@ import { applyH, fitH, ransacH, BOARD_CORNERS } from './homography.js';
 import { sample } from './image.js';
 
 const SMALL = 8;
-const MIN_EDGE = 0.75;
+export const MIN_EDGE = 0.75;
 // (pior das quatro fileiras de fora, numa escala de 0 a 1)
 
 function shrink({ width, height, data }) {
