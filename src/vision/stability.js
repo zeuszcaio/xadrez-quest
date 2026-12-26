@@ -4,6 +4,8 @@ import { applyH } from './homography.js';
 import { sample } from './image.js';
 
 const CHANGE = 22; // níveis de cinza que uma casa muda quando algo passa por cima
+const BLOB = 3;    // casas vizinhas escondidas que já são mão, não peça
+const SETTLE = 5;  // leituras até uma casa escondida solta passar a ser o normal dela
 
 /** Cinza em volta do centro (onde fica a peça) e nos quatro cantos (onde o tabuleiro aparece). */
 export function readCells(gray, h) {
@@ -32,7 +34,7 @@ export function readCells(gray, h) {
  * Casas cobertas (índices 0 = a8): não se vê o fundo em pelo menos 3 cantos e, havendo
  * referência, a casa mudou. Uma peça parada ou recém-movida deixa os cantos à mostra.
  */
-export function occludedCells({ cells }, reference) {
+export function occludedCells({ cells }, reference, suspects = []) {
   let changed = () => true;
   if (reference) {
     const diff = cells.map((c, k) => c.center - reference[k]);
@@ -42,14 +44,16 @@ export function occludedCells({ cells }, reference) {
   }
   const hidden = cells.map((c, k) => c.seen <= 1 && changed(k));
   const around = (k) => [k - 8, k + 8, k % 8 ? k - 1 : -1, k % 8 < 7 ? k + 1 : -1].filter((n) => n >= 0 && n < 64);
-  if (!reference) {
-    // sem referência, uma peça grande pode esconder os cantos de uma casa solta: só manchas contam
-    const size = (start, seen) => { seen.add(start); for (const n of around(start)) if (hidden[n] && !seen.has(n)) size(n, seen); return seen.size; };
-    return cells.map((c, k) => k).filter((k) => hidden[k] && size(k, new Set()) >= 3);
-  }
+  // Uma peça alta esconde os cantos de uma ou duas casas soltas; mão e braço formam uma mancha.
+  // vizinhas na diagonal também contam: uma mão cinza esconde só as casas de uma das cores
+  const near = (k) => cells.map((c, n) => n).filter((n) => n !== k && Math.abs((n % 8) - (k % 8)) <= 1 && Math.abs((n >> 3) - (k >> 3)) <= 1);
+  const size = (start, seen) => { seen.add(start); for (const n of near(start)) if (hidden[n] && !seen.has(n)) size(n, seen); return seen.size; };
+  suspects.push(...cells.map((c, k) => k).filter((k) => hidden[k]));
+  const blob = hidden.map((h, k) => h && size(k, new Set()) >= BLOB);
+  if (!reference) return cells.map((c, k) => k).filter((k) => blob[k]);
   // a borda da mão cobre casas só em parte: as vizinhas que também mudaram vão junto
-  return cells.map((c, k) => k).filter((k) => hidden[k] || (changed(k) && cells[k].seen <= 2
-    && around(k).some((n) => hidden[n])));
+  return cells.map((c, k) => k).filter((k) => blob[k] || (changed(k) && cells[k].seen <= 2
+    && around(k).some((n) => blob[n])));
 }
 
 export const squareName = (k) => 'abcdefgh'[k % 8] + (8 - (k >> 3));
@@ -87,12 +91,14 @@ const COVERED = 40;     // casas cobertas acima disto: não sobra o que ler
 /** Avalia cada quadro alinhado: casas cobertas e se vale a pena ler. */
 export function createQuality() {
   let reference = null, contrast = 0;
+  const age = new Array(64).fill(0); // leituras seguidas em que a casa parece escondida
 
   return {
-    reset() { reference = null; contrast = 0; },
+    reset() { reference = null; contrast = 0; age.fill(0); },
     update(gray, h, side) {
       const read = readCells(gray, h);
-      const found = occludedCells(read, reference);
+      const suspects = [];
+      const found = occludedCells(read, reference, suspects);
       // casa fora da imagem também não dá para ler
       const occluded = read.cells.map((c, k) => k).filter((k) => read.cells[k].outside || found.includes(k));
       // a luz muda: o contraste "normal" cede devagar
@@ -102,7 +108,11 @@ export function createQuality() {
       const stable = sharp && occluded.length <= COVERED;
       // cada casa à vista renova a sua referência: uma casa presa como coberta não envelhece as outras
       if (stable && (reference || !occluded.length)) {
-        reference = read.cells.map((c, k) => (occluded.includes(k) ? reference[k] : c.center));
+        // casa escondida solta só vira referência se persistir: assim a mão que chega aos poucos não é absorvida
+        reference = read.cells.map((c, k) => {
+          age[k] = suspects.includes(k) ? age[k] + 1 : 0;
+          return occluded.includes(k) || (reference && age[k] && age[k] < SETTLE) ? reference[k] : c.center;
+        });
       }
       return { stable, occluded: occluded.map(squareName) };
     },

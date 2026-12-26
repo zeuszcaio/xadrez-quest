@@ -159,3 +159,15 @@ test('casas fora da imagem entram em occluded', () => {
   assert.ok(occluded.includes('a1') && occluded.includes('b8'), occluded.join());
   assert.ok(!occluded.includes('e4'), occluded.join());
 });
+
+test('casa escondida solta (peça alta) não é mão; três vizinhas são', () => {
+  const h = fitH(BOARD_CORNERS, [[0, 0], [400, 0], [400, 400], [0, 400]]);
+  const board = (covered) => ({ width: 400, height: 400, data: Uint8Array.from({ length: 160000 }, (_, k) => {
+    const i = (k % 400) / 50 | 0, j = (k / 400 | 0) / 50 | 0;
+    return covered.includes(j * 8 + i) ? 130 : (i + j) % 2 ? 60 : 200;
+  }) });
+  const quality = createQuality();
+  quality.update(board([]), h, 50);
+  assert.deepEqual(quality.update(board([28]), h, 50).occluded, []);
+  assert.deepEqual(quality.update(board([28, 36, 44]), h, 50).occluded, ['e5', 'e4', 'e3']);
+});

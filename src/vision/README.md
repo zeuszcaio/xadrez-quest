@@ -26,7 +26,7 @@ Nada disto foi testado rodando no óculos. Os tempos são de um computador; no Q
 
 ## Limites conhecidos
 - A busca automática precisa de tabuleiro inteiro na imagem e das casas claras e escuras com bom contraste. Com muitas peças no meio do jogo há menos cruzamentos; se perder, mantém o lado das brancas quando o tabuleiro reaparece no mesmo lugar.
-- Uma mão parada que cubra só 3 ou 4 casas pode passar como `stable`; quem confere o lance legal precisa recusar.
+- Só contam como cobertas manchas de 3 casas vizinhas ou mais: uma ponta de dedo sobre 1 ou 2 casas passa; quem confere o lance legal precisa recusar.
 - Cópia de js-aruco2 (MIT) em `vendor/`, convertida para módulo ES.
 
 ## Testes
