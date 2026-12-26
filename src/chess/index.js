@@ -53,7 +53,7 @@ export function createChess({ onMessage, canvas, onDraw, engine, movetime = 800,
     engine.cancel();
     hint = null;
     const over = !next.problem && next.turn ? gameOver(next.fen) : null;
-    send({ type: 'clearHint', positionId, reason: over ? 'gameOver' : next.problem ?? 'changed' });
+    send({ type: 'clearHint', positionId, reason: over ? 'gameOver' : next.problem ?? (next.turn ? 'changed' : 'noTurn') });
     send(positionMessage());
     note = '';
     if (over) note = over === 'mate' ? 'Xeque-mate.' : 'Empate por afogamento.';

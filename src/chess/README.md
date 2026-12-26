@@ -1,6 +1,6 @@
 # Módulo Xadrez
 
-Implementa a parte "Xadrez" das interfaces v3: entram `BoardReading` e `UserCommand`; saem `Position`,
+Implementa a parte "Xadrez" das interfaces v3.1: entram `BoardReading` e `UserCommand`; saem `Position`,
 `MoveHint`, `ClearHint` e um painel 1280×960 com diagrama e seta.
 
 ```js

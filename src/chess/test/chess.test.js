@@ -205,6 +205,7 @@ test('mensagens: ClearHint vem antes, e resultado atrasado não é enviado', asy
   const feed = feeder({ push: (r) => chess.handle(r) });
   feed(START);
   assert.ok(!worker.sent.some((l) => l.startsWith('go')), 'sem vez não calcula');
+  assert.equal(sent.findLast((m) => m.type === 'clearHint').reason, 'noTurn');
   chess.handle({ type: 'command', t: 1, name: 'setTurn', turn: 'w' });
   await new Promise((r) => setTimeout(r, 5));
   sent.length = 0;

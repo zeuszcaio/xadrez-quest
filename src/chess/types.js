@@ -1,4 +1,4 @@
-// Formatos das interfaces entre módulos (v3) usados por este módulo. Só tipos.
+// Formatos das interfaces entre módulos (v3.1) usados por este módulo. Só tipos.
 
 /** @typedef {{piece: string|null, p: number}} SquareReading */
 /** @typedef {{type: "boardReading", frameId: number, t: number, squares: SquareReading[]}} BoardReading */
@@ -8,7 +8,7 @@
  *             promotion: string|null, uci: string, san: string, scoreCp: number|null,
  *             mate: number|null, depth: number}} MoveHint */
 /** @typedef {{type: "clearHint", positionId: number,
- *             reason: "changed"|"uncertain"|"invalid"|"gameOver"}} ClearHint */
+ *             reason: "changed"|"uncertain"|"noTurn"|"invalid"|"gameOver"}} ClearHint */
 /** @typedef {{type: "command", t: number, name: string}} UserCommand */
 
 export {};
