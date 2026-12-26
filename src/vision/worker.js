@@ -1,5 +1,5 @@
-// Web Worker (new Worker(url, { type: 'module' })). Protocolo das interfaces v4.1:
-// recebe `frame` e `command`; devolve `boardCorners` para todo quadro e `frameDone`.
+// Web Worker (new Worker(url, { type: 'module' })). Protocolo das interfaces v5:
+// recebe `frame`, `boardPrior` e `command`; devolve `boardCorners` para todo quadro e `frameDone`.
 // Extra: {type:'layout'} sai após uma calibração (a página pode guardar) e entra para restaurá-la.
 import { createBoardLocator } from './locator.js';
 
@@ -8,6 +8,7 @@ let canvas, ctx, savedLayout;
 
 self.onmessage = ({ data }) => {
   if (data.type === 'command') return locator.command(data);
+  if (data.type === 'boardPrior') return locator.setPrior(data);
   if (data.type === 'layout') { locator = createBoardLocator({ layout: data.layout }); return; }
   if (data.type !== 'frame') return;
   const { frameId, t, width, height, image } = data;
@@ -26,7 +27,7 @@ self.onmessage = ({ data }) => {
   } catch (error) {
     dropped = true;
     console.warn('Visão: quadro descartado', error);
-    self.postMessage({ type: 'boardCorners', frameId, t, corners: null, oriented: false, stable: false, confidence: 0, source: 'markers' });
+    self.postMessage({ type: 'boardCorners', frameId, t, corners: null, oriented: false, stable: false, confidence: 0, source: 'markers', residualPx: null, occluded: [] });
   } finally {
     image.close();
     self.postMessage({ type: 'frameDone', from: 'vision', frameId, dropped });
