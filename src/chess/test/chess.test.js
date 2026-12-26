@@ -163,7 +163,7 @@ test('lance em português e lance ilegal recusado', () => {
 test('o toque no painel acha a casa nas duas orientações', () => {
   for (const flipped of [false, true]) {
     const [x, y] = squareXY(squareIndex('e2'), flipped);
-    assert.deepEqual(hitTest(x + 5, y + 5, { flipped, selected: null }), { type: 'square', square: 'e2' });
+    assert.deepEqual(hitTest(x + 5, y + 5, { flipped, selected: null, position: { corrected: [] } }), { type: 'square', square: 'e2' });
   }
 });
 
@@ -201,7 +201,7 @@ test('pedido novo interrompe o anterior', async () => {
 test('mensagens: ClearHint vem antes, e resultado atrasado não é enviado', async () => {
   const worker = fakeWorker();
   const sent = [];
-  const chess = createChess({ engine: new Engine(() => worker), onMessage: (m) => sent.push(m) });
+  const chess = createChess({ mode: 'free', engine: new Engine(() => worker), onMessage: (m) => sent.push(m) });
   const feed = feeder({ push: (r) => chess.handle(r) });
   feed(START);
   assert.ok(!worker.sent.some((l) => l.startsWith('go')), 'sem vez não calcula');
@@ -314,7 +314,7 @@ test('com o Stockfish real: acha o mate e entrega MoveHint', { timeout: 30000 },
   let got;
   const done = new Promise((resolve) => { got = resolve; });
   const onMessage = (m) => m.type === 'moveHint' && got(m);
-  const chess = createChess({ engine: new Engine(nodeStockfish), movetime: 500, onMessage });
+  const chess = createChess({ mode: 'free', engine: new Engine(nodeStockfish), movetime: 500, onMessage });
   const feed = feeder({ push: (r) => chess.handle(r) });
   feed('r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR');
   chess.handle({ type: 'command', t: 1, name: 'setTurn', turn: 'w' });
