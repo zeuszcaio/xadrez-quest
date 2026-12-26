@@ -1,7 +1,7 @@
 // Guarda tudo em cache na primeira abertura, para funcionar em modo avião.
 // Mude VERSION sempre que algum arquivo mudar.
 // Cada pasta publicada usa um prefixo próprio: não apaga o cache das outras, que dividem a origem.
-const VERSION = 'xqtt-v1';
+const VERSION = 'xqtt-v3';
 const FILES = [
   './', 'index.html', 'fase1.html',
   'src/ar/app.js', 'src/ar/camera-panel.js',
