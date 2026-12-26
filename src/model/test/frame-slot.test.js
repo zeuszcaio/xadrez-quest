@@ -26,8 +26,8 @@ test('mesmo frameId com cantos orientados: lê, fecha e avisa', async () => {
   assert.deepEqual(s.closed, [1]);
 });
 
-test('sem cantos ou sem orientação: descarta sem ler', async () => {
-  for (const extra of [{ corners: null }, { oriented: false }]) {
+test('sem cantos ou em movimento: descarta sem ler', async () => {
+  for (const extra of [{ corners: null }, { stable: false }]) {
     const s = setup(async () => assert.fail('não deveria ler'));
     await s.slot.frame(s.frame(1));
     await s.slot.corners(s.corners(1, extra));
@@ -65,4 +65,11 @@ test('erro na leitura ainda fecha o bitmap e envia FrameDone', async () => {
   await s.slot.corners(s.corners(7));
   assert.deepEqual(s.summary(), ['modelError 7', 'done 7 true']);
   assert.deepEqual(s.closed, [7]);
+});
+
+test('leitura null (calibrando): não envia BoardReading e avisa dropped', async () => {
+  const s = setup(async () => null);
+  await s.slot.frame(s.frame(8));
+  await s.slot.corners(s.corners(8));
+  assert.deepEqual(s.summary(), ['done 8 true']);
 });

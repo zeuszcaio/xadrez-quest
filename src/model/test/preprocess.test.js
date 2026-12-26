@@ -27,6 +27,19 @@ test('projeção e recortes iguais aos do Python', () => {
   }
 });
 
+test('modelo de cor: color/pColor e tipo null', () => {
+  const probs = new Float32Array(64 * 3);
+  for (let s = 0; s < 64; s++) probs[s * 3] = 1;
+  probs.set([0.05, 0.9, 0.05], 60 * 3);
+  probs.set([0.1, 0.1, 0.8], 4 * 3);
+  const { squares } = boardReading(probs, 1, 2);
+  assert.equal(squares[60].color, 'w');
+  assert.equal(squares[4].color, 'b');
+  assert.equal(squares[0].color, null);
+  assert.equal(squares[60].piece, null);
+  assert.ok(Math.abs(squares[60].pColor - 0.9) < 1e-6);
+});
+
 test('BoardReading no formato das interfaces', () => {
   const probs = new Float32Array(64 * CLASSES.length);
   for (let s = 0; s < 64; s++) probs[s * CLASSES.length] = 1;
@@ -36,5 +49,6 @@ test('BoardReading no formato das interfaces', () => {
   assert.equal(reading.type, 'boardReading');
   assert.equal(reading.squares.length, 64);
   assert.equal(reading.squares[60].piece, 'K');
+  assert.equal(reading.squares[60].color, 'w');
   assert.equal(reading.squares[0].piece, null);
 });
