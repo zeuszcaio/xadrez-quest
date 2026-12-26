@@ -1,8 +1,21 @@
 // Guarda tudo em cache na primeira abertura, para funcionar em modo avião.
 // Mude VERSION sempre que algum arquivo mudar.
-const VERSION = 'xq-fase1-v5';
+// Prefixo próprio (xqp-): não apaga o cache da página da fase 1, que divide a origem.
+const VERSION = 'xqp-partida-v3';
 const FILES = [
-  './', 'index.html', 'app.js', 'camera.js', 'ar.js', 'markers-worker.js', 'model-worker.js',
+  './', 'index.html', 'fase1.html',
+  'src/ar/app.js', 'src/ar/camera-panel.js',
+  'src/ar/pipeline.js', 'src/ar/xr.js',
+  'src/vision/finder.js', 'src/vision/homography.js', 'src/vision/image.js', 'src/vision/lines.js', 'src/vision/locator.js', 'src/vision/markers.js', 'src/vision/stability.js', 'src/vision/vendor/aruco.js', 'src/vision/vendor/cv.js', 'src/vision/worker.js',
+  'src/chess/index.js', 'src/chess/game.js', 'src/chess/board.js', 'src/chess/engine.js', 
+  'src/chess/panel.js', 'src/chess/pieces.js', 'src/chess/rules.js', 'src/chess/tracker.js',
+  'src/chess/types.js', 'src/chess/vendor/chess.js/chess.js',
+  'src/chess/vendor/stockfish/stockfish-19-lite-single.js',
+  'src/chess/vendor/stockfish/stockfish-19-lite-single.wasm',
+  'src/model/worker.js', 'src/model/frame-slot.js', 'src/model/geometry.js',
+  'src/model/preprocess.js', 'src/model/reading.js', 'src/model/color.js', 'src/model/color-reader.js',
+  'src/model/colors-synthetic.onnx',
+  'app.js', 'camera.js', 'ar.js', 'markers-worker.js', 'model-worker.js',
   'marcadores.html', 'manifest.webmanifest', 'icon.svg',
   'vendor/three.module.js', 'vendor/three.core.js',
   'vendor/aruco/cv.js', 'vendor/aruco/aruco.js',
@@ -22,7 +35,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('xq-') && k !== VERSION).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('xqp-') && k !== VERSION).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -30,6 +43,8 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   event.respondWith(
-    caches.match(event.request, { ignoreSearch: true }).then((hit) => hit ?? fetch(event.request)),
+    caches.open(VERSION)
+      .then((cache) => cache.match(event.request, { ignoreSearch: true }))
+      .then((hit) => hit ?? fetch(event.request)),
   );
 });
