@@ -15,8 +15,9 @@ ort.env.wasm.numThreads = 1;
 const session = ort.InferenceSession.create(new URL('./pieces-synthetic.onnx', import.meta.url).href, {
   executionProviders: ['wasm'],
 });
+let ready = false;
 session.then(
-  () => postMessage({ type: 'modelReady' }),
+  () => { ready = true; postMessage({ type: 'modelReady' }); },
   (error) => postMessage({ type: 'modelError', message: String(error?.message ?? error) }),
 );
 
@@ -43,6 +44,10 @@ async function read(frame, corners) {
 const slot = createFrameSlot({ read, post: (message) => postMessage(message) });
 
 onmessage = ({ data }) => {
-  if (data.type === 'frame') slot.frame(data);
+  if (data.type === 'frame' && !ready) {
+    // Carregando: devolve na hora, para a regra dos 5 s não recriar o Worker em laço.
+    data.image.close();
+    postMessage({ type: 'frameDone', from: 'model', frameId: data.frameId, dropped: true });
+  } else if (data.type === 'frame') slot.frame(data);
   else if (data.type === 'boardCorners') slot.corners(data);
 };
