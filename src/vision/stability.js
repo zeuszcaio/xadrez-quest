@@ -14,7 +14,9 @@ export function readCells(gray, h) {
     for (const u of [0.25, 0.5, 0.75]) for (const v of [0.25, 0.5, 0.75]) center += sample(gray, ...applyH(h, [i + u, j + v])) / 9;
     const corners = [[0.11, 0.11], [0.89, 0.11], [0.11, 0.89], [0.89, 0.89]]
       .map(([u, v]) => sample(gray, ...applyH(h, [i + u, j + v])));
-    cells.push({ i, j, light: (i + j) % 2 === 0, center, corners });
+    const [x, y] = applyH(h, [i + 0.5, j + 0.5]);
+    const outside = x < 0 || y < 0 || x > gray.width - 1 || y > gray.height - 1;
+    cells.push({ i, j, light: (i + j) % 2 === 0, center, corners, outside });
   }
   const mid = (c) => c.corners.slice().sort((a, b) => a - b).slice(1, 3).reduce((s, v) => s + v / 2, 0);
   const median = (light) => cells.filter((c) => c.light === light).map(mid).sort((a, b) => a - b)[16];
@@ -34,8 +36,9 @@ export function occludedCells({ cells }, reference) {
   let changed = () => true;
   if (reference) {
     const diff = cells.map((c, k) => c.center - reference[k]);
-    const exposure = diff.slice().sort((a, b) => a - b)[32];
-    changed = (k) => Math.abs(diff[k] - exposure) >= CHANGE;
+    // claras e escuras mudam de forma diferente com a exposição: cada cor com a sua correção
+    const exposure = [true, false].map((light) => diff.filter((d, k) => cells[k].light === light).sort((a, b) => a - b)[16]);
+    changed = (k) => Math.abs(diff[k] - exposure[cells[k].light ? 0 : 1]) >= CHANGE;
   }
   const hidden = cells.map((c, k) => c.seen <= 1 && changed(k));
   const around = (k) => [k - 8, k + 8, k % 8 ? k - 1 : -1, k % 8 < 7 ? k + 1 : -1].filter((n) => n >= 0 && n < 64);
@@ -77,7 +80,7 @@ export function blurWidth(gray, h, contrast) {
   return Math.max(width(false), width(true));
 }
 
-const BLUR = 0.14;      // borda mais larga que isto (em casas) é borrão de verdade
+const BLUR = 0.45;      // borda mais larga que isto (em casas) é borrão de verdade: o Modelo lê bem até meia casa
 const FADE = 0.55;      // contraste abaixo desta fração do normal: borrão forte
 const COVERED = 40;     // casas cobertas acima disto: não sobra o que ler
 
@@ -89,13 +92,18 @@ export function createQuality() {
     reset() { reference = null; contrast = 0; },
     update(gray, h, side) {
       const read = readCells(gray, h);
-      const occluded = occludedCells(read, reference);
+      const found = occludedCells(read, reference);
+      // casa fora da imagem também não dá para ler
+      const occluded = read.cells.map((c, k) => k).filter((k) => read.cells[k].outside || found.includes(k));
       // a luz muda: o contraste "normal" cede devagar
       contrast = Math.max(read.contrast, contrast * 0.97);
       const sharp = read.contrast >= Math.max(15, FADE * contrast)
         && blurWidth(gray, h, read.contrast) <= BLUR * side;
       const stable = sharp && occluded.length <= COVERED;
-      if (stable && !occluded.length) reference = read.cells.map((c) => c.center);
+      // cada casa à vista renova a sua referência: uma casa presa como coberta não envelhece as outras
+      if (stable && (reference || !occluded.length)) {
+        reference = read.cells.map((c, k) => (occluded.includes(k) ? reference[k] : c.center));
+      }
       return { stable, occluded: occluded.map(squareName) };
     },
   };
