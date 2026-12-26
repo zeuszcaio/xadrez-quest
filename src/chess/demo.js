@@ -1,5 +1,5 @@
 import { PANEL_HEIGHT, PANEL_WIDTH, createChess } from './index.js';
-import { START, reading } from './mock.js';
+import { START, colorReading } from './mock.js';
 
 const canvas = document.getElementById('painel');
 const log = document.getElementById('mensagens');
@@ -7,23 +7,24 @@ const chess = createChess({
   canvas,
   onMessage: (m) => { log.textContent = `${JSON.stringify(m)}\n${log.textContent}`.slice(0, 3000); },
 });
+// Cada cena é o que a câmera "vê"; o modo partida deduz os lances entre elas.
 const scenes = {
-  inicio: [START],
-  e4: ['rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR'],
-  mate: ['r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR'],
-  duvida: [START, { override: { g1: ['B', 0.4] } }],
+  inicio: START,
+  e4: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR',
+  e5: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR',
+  cf3: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R',
+  mao: 'rnbqkbnr/pppppppp/8/8/8/8/PPPP1PPP/RNBQKBNR',
 };
 let scene = scenes.inicio;
 let frameId = 0;
 setInterval(() => {
   frameId++;
-  chess.handle(reading(scene[0], { ...scene[1], frameId, t: performance.now() }));
+  chess.handle(colorReading(scene, { frameId, t: performance.now() }));
 }, 100);
 
 document.querySelectorAll('[data-cena]').forEach((b) => b.addEventListener('click', () => {
   scene = scenes[b.dataset.cena];
 }));
-document.getElementById('nova').addEventListener('click', () => chess.reset());
 canvas.addEventListener('click', (e) => {
   const r = canvas.getBoundingClientRect();
   chess.select((e.clientX - r.left) * PANEL_WIDTH / r.width, (e.clientY - r.top) * PANEL_HEIGHT / r.height);

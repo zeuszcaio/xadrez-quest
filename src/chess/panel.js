@@ -12,19 +12,43 @@ const LEFT = 40;
 const TOP = 20;
 const SIDE = { x: 928, w: 328 };   // coluna da direita
 
-const BUTTONS = [
-  { type: 'turn', turn: 'w', x: SIDE.x, y: 278, w: 160, h: 76 },
-  { type: 'turn', turn: 'b', x: SIDE.x + 168, y: 278, w: 160, h: 76 },
-  { type: 'flip', x: SIDE.x, y: 366, w: SIDE.w, h: 72 },
-  { type: 'clear', x: SIDE.x, y: 448, w: SIDE.w, h: 72 },
-];
-// 12 peças (4 colunas × 3 linhas) e "vazia"
-const PALETTE = [
-  ...[5, 4, 3, 2, 1, 0, 11, 10, 9, 8, 7, 6].map((p, n) => (
-    { type: 'piece', piece: PIECES[p], x: SIDE.x + (n % 3) * 110, y: 564 + Math.floor(n / 3) * 76, w: 104, h: 72 })),
-  { type: 'piece', piece: null, x: SIDE.x, y: 868, w: 160, h: 72 },
-  { type: 'unset', x: SIDE.x + 168, y: 868, w: 160, h: 72 },
-];
+// 12 peças (4 colunas × 3 linhas)
+const PALETTE = [5, 4, 3, 2, 1, 0, 11, 10, 9, 8, 7, 6].map((p, n) => (
+  { piece: PIECES[p], x: SIDE.x + (n % 3) * 110, y: 564 + Math.floor(n / 3) * 76, w: 104, h: 72 }));
+
+/** Os botões visíveis: o mesmo conjunto serve para desenhar e para achar o que foi tocado. */
+function buttons(view) {
+  const { mode, position, selected } = view;
+  const list = [];
+  const add = (label, action, x, y, w, h, color) => list.push({ label, action, x, y, w, h, color });
+  const turn = (color, label, x) => add(label, { type: 'turn', turn: color }, x, 278, 160, 68,
+    position.turn === color ? '#2f6feb' : undefined);
+  turn('w', 'Brancas', SIDE.x);
+  turn('b', 'Pretas', SIDE.x + 168);
+  if (mode === 'game') {
+    add('Voltar lance', { type: 'undo' }, SIDE.x, 354, 160, 68, view.canUndo ? undefined : '#1b1f25');
+    add('Virar', { type: 'flip' }, SIDE.x + 168, 354, 160, 68);
+    add('Nova partida', { type: 'new' }, SIDE.x, 430, 160, 68);
+    if (position.status === 'uncertain') add('Está certo', { type: 'accept' }, SIDE.x + 168, 430, 160, 68);
+  } else {
+    add('Virar diagrama', { type: 'flip' }, SIDE.x, 354, SIDE.w, 68);
+    add(`Limpar correções (${position.corrected.length})`, { type: 'clear' }, SIDE.x, 430, SIDE.w, 68);
+  }
+  if (selected) {
+    for (const b of PALETTE) list.push({ ...b, label: '', action: { type: 'piece', piece: b.piece }, color: '#8b929c' });
+    add('Vazia', { type: 'piece', piece: null }, SIDE.x, 868, mode === 'game' ? SIDE.w : 160, 72);
+    if (mode !== 'game') add('Desfazer', { type: 'unset' }, SIDE.x + 168, 868, 160, 72);
+  } else if (position.choices?.length) {
+    position.choices.slice(0, 10).forEach((choice, index) => add(sanPt(choice.san), { type: 'choice', index },
+      SIDE.x + (index % 2) * 168, 604 + Math.floor(index / 2) * 72, 160, 64, '#7a5a00'));
+  } else if (view.promotion) {
+    [['q', 'Dama'], ['r', 'Torre'], ['b', 'Bispo'], ['n', 'Cavalo']].forEach(([letter, name], i) => add(
+      name, { type: 'promotion', uci: view.promotion.slice(0, 4) + letter },
+      SIDE.x + (i % 2) * 168, 604 + Math.floor(i / 2) * 72, 160, 64,
+      view.promotion[4] === letter ? '#2f6feb' : undefined));
+  }
+  return list;
+}
 
 const inside = (b, x, y) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h;
 
@@ -34,11 +58,7 @@ export function squareXY(index, flipped) {
   return [LEFT + (i % 8) * SIZE, TOP + Math.floor(i / 8) * SIZE];
 }
 
-/**
- * O que há no ponto (x, y) do painel.
- * @returns {{type:'square',square:string}|{type:'piece',piece:string|null}|
- *   {type:'turn',turn:'w'|'b'}|{type:'unset'|'flip'|'clear'}|null}
- */
+/** O que há no ponto (x, y) do painel: uma casa, a ação de um botão, ou null. */
 export function hitTest(x, y, view) {
   const col = Math.floor((x - LEFT) / SIZE);
   const row = Math.floor((y - TOP) / SIZE);
@@ -46,18 +66,14 @@ export function hitTest(x, y, view) {
     const i = row * 8 + col;
     return { type: 'square', square: squareName(view.flipped ? 63 - i : i) };
   }
-  const button = BUTTONS.find((b) => inside(b, x, y));
-  if (button) return button.turn ? { type: 'turn', turn: button.turn } : { type: button.type };
-  if (!view.selected) return null;
-  const entry = PALETTE.find((b) => inside(b, x, y));
-  if (!entry) return null;
-  return entry.type === 'piece' ? { type: 'piece', piece: entry.piece } : { type: entry.type };
+  return buttons(view).find((b) => inside(b, x, y))?.action ?? null;
 }
 
 /**
  * @param {CanvasRenderingContext2D} ctx
- * @param {{position: any, hint: import('./types.js').MoveHint|null,
- *          message: string, selected: string|null, flipped: boolean}} view
+ * @param {{mode: "game"|"free", position: any, hint: import('./types.js').MoveHint|null, message: string,
+ *          selected: string|null, targets: string[], flipped: boolean, canUndo: boolean,
+ *          promotion: string|null}} view
  */
 export function drawPanel(ctx, view) {
   const { position, hint, selected, flipped } = view;
@@ -77,32 +93,27 @@ export function drawPanel(ctx, view) {
     ctx.fillText(evaluation(hint), SIDE.x, 172);
     if (hint.mate === null) ctx.fillText(`profundidade ${hint.depth}`, SIDE.x, 204);
   }
-
   ctx.font = '26px system-ui, sans-serif';
   ctx.fillStyle = position.turn ? '#e8eaed' : '#ffd166';
   ctx.fillText(position.turn ? 'Vez de:' : 'De quem é a vez?', SIDE.x, 244);
-  const labels = {
-    flip: 'Virar diagrama',
-    clear: `Limpar correções (${position.corrected.length})`,
-  };
-  for (const b of BUTTONS) {
-    const label = b.turn ? (b.turn === 'w' ? 'Brancas' : 'Pretas') : labels[b.type];
-    button(ctx, b, label, b.turn && b.turn === position.turn ? '#2f6feb' : undefined);
+
+  for (const b of buttons(view)) {
+    button(ctx, b, b.label, b.color);
+    if (b.action.type === 'piece' && b.action.piece) drawPiece(ctx, b.action.piece, b.x + 18, b.y + 2, 68);
   }
 
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
   ctx.font = '24px system-ui, sans-serif';
   ctx.fillStyle = '#e8eaed';
-  if (selected) {
-    ctx.fillText(`O que há em ${selected}?`, SIDE.x, 532);
-    for (const b of PALETTE) {
-      const label = b.type === 'unset' ? 'Desfazer' : b.piece === null ? 'Vazia' : '';
-      button(ctx, b, label, b.piece ? '#8b929c' : undefined);
-      if (b.piece) drawPiece(ctx, b.piece, b.x + 18, b.y + 2, 68);
-    }
-  } else {
-    wrap(ctx, 'Aponte para uma casa para corrigir a peça.', SIDE.x, 540, SIDE.w, 30);
+  if (selected) ctx.fillText(`O que há em ${selected}?`, SIDE.x, 532);
+  else if (position.choices?.length) ctx.fillText('Escolha o lance:', SIDE.x, 564);
+  else if (view.promotion) ctx.fillText('Promoveu para:', SIDE.x, 564);
+  else {
+    const help = view.mode === 'game'
+      ? 'Toque a peça e o destino para informar um lance.' : 'Aponte para uma casa para corrigir a peça.';
+    wrap(ctx, help, SIDE.x, 540, SIDE.w, 30);
+    if (position.history?.length) wrap(ctx, lastMoves(position.history), SIDE.x, 640, SIDE.w, 32);
   }
 
   ctx.textAlign = 'left';
@@ -112,7 +123,16 @@ export function drawPanel(ctx, view) {
   ctx.fillText(view.message, LEFT, 930, 8 * SIZE);
 }
 
-function drawBoard(ctx, { position, selected, flipped }) {
+// Os últimos lances numerados, como em súmula: "11. Cf3 Cc6".
+function lastMoves(history) {
+  const pairs = [];
+  for (let i = 0; i < history.length; i += 2) {
+    pairs.push(`${i / 2 + 1}. ${history.slice(i, i + 2).map(sanPt).join(' ')}`);
+  }
+  return pairs.slice(-6).join('  ');
+}
+
+function drawBoard(ctx, { position, selected, flipped, targets = [] }) {
   for (let i = 0; i < 64; i++) {
     const [x, y] = squareXY(i, flipped);
     const name = squareName(i);
@@ -122,6 +142,12 @@ function drawBoard(ctx, { position, selected, flipped }) {
     if (position.board[i]) drawPiece(ctx, position.board[i], x + 6, y + 6, SIZE - 12);
     if (position.corrected.includes(name)) outline(ctx, x, y, '#2f6feb');
     if (selected === name) outline(ctx, x, y, '#ff3b81');
+    if (targets.includes(name)) {
+      ctx.fillStyle = 'rgba(255, 59, 129, .75)';
+      ctx.beginPath();
+      ctx.arc(x + SIZE / 2, y + SIZE / 2, 13, 0, 2 * Math.PI);
+      ctx.fill();
+    }
   }
   ctx.fillStyle = '#b7bdc6';
   ctx.font = '22px system-ui, sans-serif';

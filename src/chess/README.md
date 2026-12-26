@@ -1,6 +1,6 @@
 # Módulo Xadrez
 
-Implementa a parte "Xadrez" das interfaces v3.1: entram `BoardReading` e `UserCommand`; saem `Position`,
+Implementa a parte "Xadrez" das interfaces v4: entram `BoardReading` e `UserCommand`; saem `Position`,
 `MoveHint`, `ClearHint` e um painel 1280×960 com diagrama e seta.
 
 ```js
@@ -15,6 +15,18 @@ const chess = createChess({
 chess.handle(boardReadingOuComando);
 chess.select(uv.x * PANEL_WIDTH, (1 - uv.y) * PANEL_HEIGHT); // raio do controle no painel
 ```
+
+## Modo partida (padrão)
+
+Começa na posição inicial (ou no `fen` de `startGame`) e deduz cada lance só por casa vazia, branca ou preta.
+
+- O lance só entra quando um único lance legal explica a leitura; enquanto isso a dica é apagada.
+- O último lance pode ser ajustado nas peças (torre antes do rei, peça movida de novo, lance desfeito).
+- Parado sem explicação por 2,5 s: o painel oferece lances possíveis, ou dois lances seguidos se foi isso.
+  Também dá para tocar a peça e o destino, voltar o lance ou dizer "Está certo" (erro de leitura).
+- Promoção assume dama e oferece a troca. Peça que falta no conjunto: toque a casa e escolha "Vazia".
+
+## Modo livre (`mode: 'free'`, para depois)
 
 - A vez começa desconhecida e sem ela não há dica. Depois de um lance legal ela passa sozinha.
   Durante um lance em etapas (peça na mão, capturada já retirada) ela some e volta quando o lance fecha.
