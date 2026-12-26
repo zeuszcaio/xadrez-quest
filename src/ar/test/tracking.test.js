@@ -30,3 +30,19 @@ test('o que a Visão recusa é descartado também com a cabeça em movimento', (
 test('quadro muito borrado é descartado', () => {
   assert.equal(run({}, 1.5).stable, false);
 });
+
+test('a imagem manda: linhas longe do previsto são lidas e a previsão sozinha nunca', () => {
+  const far = (corners) => corners.map(([x, y]) => [x + 90, y + 60]);
+  const tracking = createTracking();
+  tracking.start({ x: 0, y: 0, z: 0, angle: 0, size: 0.36 });
+  for (let t = 0; t <= 1000; t += 10) tracking.poses.add(t, [0, 0.45, 0.36], [Math.sin(-0.45), 0, 0, Math.cos(-0.45)]);
+  tracking.frame(1, 800, 1280, 960);
+  const corners = far(tracking.predict(800, 1280, 960));
+  const read = tracking.corners({ frameId: 1, t: 800, corners, stable: true, source: 'lines' });
+  assert.deepEqual(read.corners, corners);
+  assert.equal(read.stable, true);
+  tracking.frame(2, 900, 1280, 960);
+  assert.equal(tracking.corners({ frameId: 2, t: 900, corners, stable: true, source: 'pose' }).stable, false);
+  tracking.nudge(-0.004);
+  assert.equal(tracking.board.y, -0.004);
+});

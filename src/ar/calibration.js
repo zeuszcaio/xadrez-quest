@@ -38,11 +38,14 @@ function mix(q, r, k) {
 
 const angleBetween = (q, r) => 2 * Math.acos(Math.min(1, Math.abs(q[0] * r[0] + q[1] * r[1] + q[2] * r[2] + q[3] * r[3])));
 
+const STALE_MS = 200;
+
 /** Guarda as poses recentes da cabeça para saber onde ela estava quando o quadro foi captado. */
 export function createPoseBuffer(keepMs = 1500) {
   const list = []; // { t, p: [x,y,z], q: [x,y,z,w] }
   const at = (t) => {
-    if (!list.length) return null;
+    // Sem pose daquele instante (âncora ou cabeça não rastreadas), não há o que prever.
+    if (!list.length || t > list.at(-1).t + STALE_MS || t < list[0].t - STALE_MS) return null;
     let i = list.length - 1;
     while (i > 0 && list[i - 1].t >= t) i--;
     const b = list[i], a = list[i - 1] ?? b;
@@ -61,9 +64,10 @@ export function createPoseBuffer(keepMs = 1500) {
       return a && b ? angleBetween(a.q, b.q) / 0.08 : 0;
     },
     /** Trecho de poses em volta de t, para o ajuste poder variar o atraso. */
-    window(t, before = 320, after = 40) {
+    window(t, before = 420, after = 40) {
       const out = [];
-      for (let s = t - before; s <= t + after; s += 20) out.push(at(s));
+      const clamp = (s) => Math.min(list.at(-1).t, Math.max(list[0].t, s));
+      for (let s = t - before; s <= t + after; s += 20) out.push(at(clamp(s)));
       return out;
     },
     clear() { list.length = 0; },
@@ -118,6 +122,9 @@ export function boardFromTouches([a1, h1, h8, a8]) {
   const size = sides.reduce((a, b) => a + b) / 4;
   if (size < 0.15 || size > 0.8) return { reason: `O lado marcado deu ${Math.round(size * 100)} cm. Marque os 4 cantos das casas.` };
   if (sides.some((s) => Math.abs(s - size) > size * 0.2)) return { reason: 'Os 4 toques não formam um quadrado. Marque de novo, na ordem.' };
+  const heights = points.map((p) => p[1]);
+  const spread = Math.max(...heights) - Math.min(...heights);
+  if (spread > 0.03) return { reason: `Os toques ficaram em alturas diferentes (${Math.round(spread * 100)} cm). Encoste a bolinha no tabuleiro em cada canto.` };
   const center = [0, 1, 2].map((n) => points.reduce((sum, p) => sum + p[n], 0) / 4);
   const right = [0, 1, 2].map((n) => (h8[n] - a8[n] + h1[n] - a1[n]) / 2);
   const back = [0, 1, 2].map((n) => (a1[n] - a8[n] + h1[n] - h8[n]) / 2); // de 8 para 1

@@ -1,6 +1,6 @@
 // Frame -> BoardCorners (interfaces v5). Marcadores primeiro; sem eles, acompanha as linhas.
 import { createMarkerLocator } from './markers.js';
-import { createLineTracker, edgeScore } from './lines.js';
+import { createLineTracker, edgeScore, MIN_EDGE } from './lines.js';
 import { fitH, BOARD_CORNERS } from './homography.js';
 import { findBoard } from './finder.js';
 import { createQuality } from './stability.js';
@@ -19,8 +19,8 @@ function apart(a, b) {
   return Math.max(...a.map((p, i) => Math.hypot(p[0] - b[i][0], p[1] - b[i][1]))) / side;
 }
 
-const UNSURE = 0.1; // previsão com erro menor que isto (em casas) dá para ler sem ver as linhas
 const LOST = 4;   // quadros sem acompanhar antes de procurar de novo na imagem inteira
+const SEARCH_AFTER = 2; // com previsão, falhas seguidas antes de procurar na imagem inteira
 
 export function createBoardLocator(options = {}) {
   const markers = createMarkerLocator(options);
@@ -58,34 +58,40 @@ export function createBoardLocator(options = {}) {
 
   const sideOf = (c) => Math.hypot(c[1][0] - c[0][0], c[1][1] - c[0][1]) / 8;
 
-  // Com a posição prevista pela pose da cabeça: procura as linhas só perto dela.
-  function refine(gray, t, predicted, sigmaPx) {
-    const side = sideOf(predicted);
-    const reach = Math.max(0.5, Math.min(3, (3 * sigmaPx) / side)); // casas
-    // Um encaixe longe do previsto pode estar deslocado de casas inteiras: confere as bordas.
-    const accept = (r) => r && apart(r.corners, predicted) <= reach
-      && (apart(r.corners, predicted) < 0.35 || edgeScore(gray, r.h) >= 0.75);
-    const fromPrior = createLineTracker();
-    fromPrior.init(gray, predicted);
-    let found = fromPrior.track(gray);
-    if (accept(found)) { tracker = fromPrior; return found; }
-    // Previsão imprecisa: parte de onde estava no quadro anterior.
-    const wasLost = !tracker.active || tracker.misses >= LOST;
-    found = tracker.track(gray);
-    if (accept(found)) return found;
-    if (wasLost && sigmaPx > 0.3 * side) {
-      const board = findBoard(gray);
-      if (board) {
-        const turns = [0, 2].map((k) => [0, 1, 2, 3].map((i) => board[(i + k) % 4]));
-        const best = apart(turns[0], predicted) < apart(turns[1], predicted) ? turns[0] : turns[1];
-        if (apart(best, predicted) <= reach) {
-          tracker = createLineTracker();
-          tracker.init(gray, best);
-          return { corners: best, confidence: 0.6 };
+  // Com a posição prevista pela pose da cabeça. A imagem manda: a previsão pode estar errada
+  // em casas inteiras, então ela só sugere onde olhar e nunca confirma um encaixe sozinha.
+  function refine(gray, predicted) {
+    const turned = (c) => [2, 3, 0, 1].map((i) => c[i]);
+    // Acompanhando: segue o que já foi conferido na imagem. Se discorda do previsto, confere as bordas.
+    if (tracker.active && tracker.misses < LOST) {
+      const found = tracker.track(gray);
+      if (found) {
+        if (apart(found.corners, predicted) < 0.5) return found;
+        if (edgeScore(gray, found.h) >= MIN_EDGE) {
+          // calibração refeita com o outro lado das brancas: os cantos giram junto
+          if (apart(turned(found.corners), predicted) >= 0.5) return found;
+          tracker.init(gray, turned(found.corners));
+          return { corners: turned(found.corners), confidence: found.confidence };
         }
+        tracker = createLineTracker();
       }
     }
-    return null;
+    // Perto do previsto: um encaixe deslocado (até na diagonal) só passa se as bordas conferirem.
+    const fromPrior = createLineTracker();
+    fromPrior.init(gray, predicted);
+    const near = fromPrior.track(gray);
+    if (near && edgeScore(gray, near.h) >= MIN_EDGE) { tracker = fromPrior; return near; }
+    // No quadro inteiro, como sem previsão.
+    if (tracker.active && tracker.misses < SEARCH_AFTER) return null;
+    const board = findBoard(gray);
+    if (!board) return null;
+    // Das duas voltas possíveis, a mais próxima do último visto; sem ele, do previsto.
+    const options = [board, turned(board)];
+    const seen = last && options.find((c) => apart(c, last) < 1);
+    const corners = seen || options.reduce((a, b) => (apart(b, predicted) < apart(a, predicted) ? b : a));
+    tracker = createLineTracker();
+    tracker.init(gray, corners);
+    return { corners, confidence: 0.6 };
   }
 
   return {
@@ -106,21 +112,21 @@ export function createBoardLocator(options = {}) {
       const predicted = prior?.frameId === frameId ? prior : null;
       const out = (corners, confidence, source, residualPx = null) => {
         if (corners) {
-          last = corners;
           history.set(frameId, corners);
           if (history.size > HISTORY) history.delete(history.keys().next().value);
         }
-        const h = corners && fitH(BOARD_CORNERS, corners);
-        let { stable, occluded } = h ? quality.update(gray, h, sideOf(corners)) : { stable: false, occluded: [] };
-        // Só o previsto, sem ver as linhas: lê apenas se a previsão for boa o bastante.
-        if (source === 'pose') stable &&= predicted.sigmaPx <= UNSURE * sideOf(corners);
+        // Só o previsto, sem ver as linhas, não é leitura: o Modelo leria casas deslocadas.
+        const seen = corners && source !== 'pose';
+        if (seen) last = corners;
+        const h = seen && fitH(BOARD_CORNERS, corners);
+        const { stable, occluded } = h ? quality.update(gray, h, sideOf(corners)) : { stable: false, occluded: [] };
         return { type: 'boardCorners', frameId, t, corners, oriented: !!corners && oriented, stable, confidence, source, residualPx, occluded };
       };
       const gray = toGray(imageData);
       if (predicted) {
         calibratedByPrior = oriented = true;
         pending = turn = null;
-        const found = refine(gray, t, predicted.corners, predicted.sigmaPx);
+        const found = refine(gray, predicted.corners);
         if (!found) return out(predicted.corners, 0.2, 'pose');
         const residual = found.corners.reduce((sum, p, i) => sum + Math.hypot(p[0] - predicted.corners[i][0], p[1] - predicted.corners[i][1]), 0) / 4;
         return out(found.corners, found.confidence * 0.9, 'lines', residual);
