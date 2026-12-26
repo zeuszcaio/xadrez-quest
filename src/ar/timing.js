@@ -11,9 +11,10 @@ const colors = (fen) => [...fen.split(' ')[0].replaceAll('/', '')].flatMap((ch) 
   /\d/.test(ch) ? Array(Number(ch)).fill(null) : [ch === ch.toUpperCase() ? 'w' : 'b']));
 
 export function createTiming() {
-  const values = { visao: [], leitura: [], modelo: [], intervalo: [], confirmacao: [], leituras: [] };
+  const values = { visao: [], leitura: [], modelo: [], intervalo: [], confirmacao: [], leituras: [], motor: [], profundidade: [] };
   let readings = []; // { t, squares }
   let last = null;   // { fen, plies }
+  let asked = null;  // { positionId, t } à espera do motor
   const add = (name, v) => { values[name].push(v); if (values[name].length > KEEP) values[name].shift(); };
 
   return {
@@ -30,9 +31,18 @@ export function createTiming() {
       if (readings.length > RECENT) readings.shift();
     },
 
+    /** MoveHint: tempo desde a posição confirmada que o pediu. */
+    hint(message, now) {
+      if (asked?.positionId !== message.positionId) return;
+      add('motor', now - asked.t);
+      add('profundidade', message.depth);
+      asked = null;
+    },
+
     /** Position do modo partida. Mede quando entra lance novo visto pela câmera. */
     position(message, now) {
       if (message.status !== 'confirmed') return;
+      if (asked?.positionId !== message.positionId) asked = { positionId: message.positionId, t: now };
       const next = { fen: message.fen, plies: message.history.length };
       const before = last;
       last = next;
@@ -66,6 +76,8 @@ export function createTiming() {
         line('Entre uma leitura e outra', values.intervalo),
         line('Da 1ª leitura com o lance até confirmar', values.confirmacao),
         line('Leituras usadas para confirmar', values.leituras, 'leituras'),
+        line('Motor, do lance confirmado à dica', values.motor),
+        line('Profundidade do motor', values.profundidade, 'meios-lances'),
       ].join('\n');
     },
   };

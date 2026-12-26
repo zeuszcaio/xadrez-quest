@@ -21,16 +21,19 @@ function buttons(view) {
   const { mode, position, selected } = view;
   const list = [];
   const add = (label, action, x, y, w, h, color) => list.push({ label, action, x, y, w, h, color });
-  const turn = (color, label, x) => add(label, { type: 'turn', turn: color }, x, 278, 160, 68,
-    position.turn === color ? '#2f6feb' : undefined);
-  turn('w', 'Brancas', SIDE.x);
-  turn('b', 'Pretas', SIDE.x + 168);
+  // Na partida a linha escolhe o meu lado; no modo livre, a vez.
+  const pick = (color, label, x) => (mode === 'game'
+    ? add(label, { type: 'side', side: color }, x, 278, 160, 68, view.mySide === color ? '#2f6feb' : undefined)
+    : add(label, { type: 'turn', turn: color }, x, 278, 160, 68, position.turn === color ? '#2f6feb' : undefined));
+  pick('w', 'Brancas', SIDE.x);
+  pick('b', 'Pretas', SIDE.x + 168);
   if (mode === 'game') {
     add('Desfazer', { type: 'undo' }, SIDE.x, 354, 160, 68, view.canUndo ? undefined : '#1b1f25');
     add('Virar', { type: 'flip' }, SIDE.x + 168, 354, 160, 68);
     add(view.confirmNew ? 'Apagar partida?' : 'Nova partida', { type: 'new' }, SIDE.x, 430, 160, 68,
       view.confirmNew ? '#8a2f2f' : undefined);
     if (position.status === 'uncertain') add('Está certo', { type: 'accept' }, SIDE.x + 168, 430, 160, 68);
+    else add('Trocar a vez', { type: 'turn', turn: position.turn === 'w' ? 'b' : 'w' }, SIDE.x + 168, 430, 160, 68);
   } else {
     add('Virar diagrama', { type: 'flip' }, SIDE.x, 354, SIDE.w, 68);
     add(`Limpar correções (${position.corrected.length})`, { type: 'clear' }, SIDE.x, 430, SIDE.w, 68);
@@ -101,7 +104,9 @@ export function drawPanel(ctx, view) {
   }
   ctx.font = '26px system-ui, sans-serif';
   ctx.fillStyle = position.turn ? '#e8eaed' : '#ffd166';
-  ctx.fillText(position.turn ? 'Vez de:' : 'De quem é a vez?', SIDE.x, 244);
+  const turnName = position.turn === 'w' ? 'brancas' : 'pretas';
+  ctx.fillText(view.mode === 'game' ? `Vez das ${turnName}. Eu jogo de:`
+    : position.turn ? 'Vez de:' : 'De quem é a vez?', SIDE.x, 244, SIDE.w);
 
   for (const b of buttons(view)) {
     button(ctx, b, b.label, b.color);
@@ -127,7 +132,10 @@ export function drawPanel(ctx, view) {
   ctx.textBaseline = 'middle';
   ctx.font = '24px system-ui, sans-serif';
   ctx.fillStyle = '#ffd166';
-  ctx.fillText(view.message, LEFT, 930, 8 * SIZE);
+  ctx.fillText(view.message, LEFT, 926, 8 * SIZE);
+  ctx.font = '18px monospace';
+  ctx.fillStyle = '#8b929c';
+  ctx.fillText(`FEN ${position.fen}`, LEFT, 950, PANEL_WIDTH - 2 * LEFT);
 }
 
 // Súmula em duas colunas, "11. Cf3 Cc6"; quando não cabe, ficam os lances mais recentes.
