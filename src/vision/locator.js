@@ -3,7 +3,7 @@ import { createMarkerLocator } from './markers.js';
 import { createLineTracker, edgeScore } from './lines.js';
 import { fitH, BOARD_CORNERS } from './homography.js';
 import { findBoard } from './finder.js';
-import { createQuality } from './quality.js';
+import { createQuality } from './stability.js';
 import { toGray } from './image.js';
 
 const HISTORY = 90; // quadros cujos cantos ainda podem ser citados por setWhiteSide
