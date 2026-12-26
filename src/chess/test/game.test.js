@@ -124,13 +124,11 @@ test('lance desfeito no tabuleiro e pelo comando', () => {
   assert.deepEqual(see(e4).history, ['e4']);
 });
 
-test('dois lances sem ver o tabuleiro: propõe a sequência', () => {
+test('dois lances de uma vez: aplica a única sequência que explica', () => {
   const { game, see } = setup();
   see(START_FEN);
-  const state = see('rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR', 40);
-  assert.equal(state.status, 'uncertain');
-  assert.deepEqual(state.options, ['e4 e5']);
-  game.playProposal();
+  const state = see('rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR', 14);
+  assert.equal(state.status, 'confirmed');
   assert.deepEqual(game.history, ['e4', 'e5']);
 });
 
