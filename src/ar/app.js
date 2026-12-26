@@ -11,13 +11,22 @@ let chessVersion = 0;
 let cameraVersion = 0;
 const chessCanvas = $('xadrez');
 let position = null;   // última Position do Xadrez
+let reference = null;  // última Position confirmada, repassada ao Modelo
+let calibrating = true; // até a primeira leitura de uma partida nova
+let pipeline = null;
 const chess = createChess({
   canvas: chessCanvas,
   onDraw: () => { chessVersion++; },
-  onMessage(message) { if (message.type === 'position') position = message; },
+  onMessage(message) {
+    if (message.type !== 'position') return;
+    position = message;
+    if (message.mode !== 'game' || message.status !== 'confirmed') return;
+    if (!message.history.length) calibrating = true;
+    reference = message;
+    pipeline?.position(reference);
+  },
 });
 
-let pipeline = null;
 let session = null;
 let quad = null;       // cantos atuais, em pixels do quadro
 let oriented = false;
@@ -46,6 +55,7 @@ function lines() {
     : !quad ? 'Toque em "Marcar cantos".'
       : moved ? 'A cabeça saiu do lugar. Volte ou marque os cantos de novo.'
         : !oriented ? 'Toque no lado das brancas.'
+          : calibrating ? 'Calibrando as cores: posição inicial, sem a mão na frente e cabeça parada.'
           : position?.options?.length ? 'Não sei qual foi o lance. Escolha no diagrama.'
             : 'Faça um lance e mantenha a cabeça parada.';
   const ms = readingMs ? ` (${Math.round(readingMs.preprocess + readingMs.inference)} ms por leitura)` : '';
@@ -79,6 +89,7 @@ const cameraPanel = createCameraPanel({
     moved = false;
     paused = false;
     pipeline.command(command('setCorners', { frameId, corners }));
+    if (reference) pipeline.position(reference); // cantos novos: a referência é alinhada de novo
   },
   onWhiteSide(whiteEdge) {
     pipeline.command(command('setWhiteSide', { frameId: lastFrameId, whiteEdge }));
@@ -121,6 +132,8 @@ async function openCamera() {
     pipeline ??= createPipeline({
       camera,
       onCorners(message, size) {
+        // A Visão simulada não vê movimento: quem sabe é o AR, pela pose da cabeça.
+        message.stable = (message.stable ?? true) && !moved;
         lastFrameId = message.frameId;
         cornersSource = message.source;
         // Os cantos manuais já valem na hora do toque; os da Visão chegam por aqui.
@@ -130,11 +143,15 @@ async function openCamera() {
         }
       },
       onReading(message) {
-        if (!paused && !moved) chess.handle(message);
+        if (!paused && !moved) {
+          calibrating = false;
+          chess.handle(message);
+        }
         readingMs = message.ms;
       },
       onStatus(status) { modelStatus = status.model; },
     });
+    if (reference) pipeline.position(reference);
     $('ar').disabled = !(await navigator.xr?.isSessionSupported('immersive-ar').catch(() => false));
   } catch (error) {
     note = `Erro na câmera: ${error.name}. ${error.message}`;

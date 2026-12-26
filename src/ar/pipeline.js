@@ -13,6 +13,7 @@ export function createPipeline({ camera, onCorners, onReading, onStatus }) {
   let lastSent = 0;
   let sizes = new Map(); // frameId -> [largura, altura] dos quadros recentes
   const status = { model: 'carregando', vision: 'ok', ms: null };
+  let reference = null; // última Position confirmada, para o Modelo (interfaces v4.1)
 
   const peers = {
     vision: { url: VISION_URL, worker: null, since: 0, ready: true },
@@ -26,6 +27,7 @@ export function createPipeline({ camera, onCorners, onReading, onStatus }) {
     peer.ready = name === 'vision';
     peer.worker = new Worker(peer.url, { type: 'module' });
     peer.worker.onmessage = ({ data }) => receive(name, data);
+    if (name === 'model' && reference) peer.worker.postMessage(reference);
     peer.worker.onerror = (event) => {
       status[name] = `falhou: ${event.message ?? 'erro no worker'}`;
       peer.since = 0;
@@ -37,9 +39,9 @@ export function createPipeline({ camera, onCorners, onReading, onStatus }) {
     const peer = peers[name];
     if (message.type === 'frameDone') peer.since = 0;
     else if (message.type === 'boardCorners') {
-      const size = sizes.get(message.frameId);
+      // onCorners pode marcar o quadro como instável antes de ele chegar ao Modelo.
+      onCorners(message, sizes.get(message.frameId));
       peers.model.worker.postMessage(message);
-      onCorners(message, size);
     } else if (message.type === 'boardReading') {
       status.ms = message.ms ?? status.ms;
       onReading(message);
@@ -89,6 +91,12 @@ export function createPipeline({ camera, onCorners, onReading, onStatus }) {
         const image = bitmaps.pop();
         peer.worker.postMessage({ type: 'frame', frameId, t: now, width, height, image }, [image]);
       });
+    },
+
+    /** Posição confirmada do modo partida: referência para a leitura de cor. */
+    position(message) {
+      reference = message;
+      peers.model.worker.postMessage(message);
     },
 
     /** Comandos cujo dono é a Visão (setCorners, setWhiteSide, recalibrate). */
