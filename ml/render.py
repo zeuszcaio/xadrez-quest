@@ -124,7 +124,7 @@ def random_camera(rng, width, height, far=16):
     """Câmera em volta do tabuleiro, como alguém sentado olhando para ele."""
     for _ in range(100):
         f = width * rng.uniform(0.62, 0.95)
-        elev = np.radians(rng.uniform(32, 72))
+        elev = np.radians(rng.uniform(20, 75))
         side = rng.choice([0, 180, 90, 270], p=[0.4, 0.4, 0.1, 0.1])
         azim = np.radians(side + rng.uniform(-30, 30))
         dist = rng.uniform(10, far)
@@ -201,7 +201,8 @@ def render(rng, labels, variant="base", width=1280, height=960):
     white = np.array((225, 210, 180.0)) + rng.uniform(-25, 25, 3)
     black = np.array((55, 42, 35.0)) + rng.uniform(-25, 25, 3)
     if real:
-        white = np.array((205, 150, 45.0)) + rng.uniform(-25, 25, 3)
+        # de amarelo forte a quase creme: peça pálida em casa clara é o caso difícil
+        white = np.array((205, 150, 45.0)) + rng.uniform(0, 1) * np.array((8, 48, 110.0)) + rng.uniform(-20, 20, 3)
         black = np.array((42, 40, 36.0)) + rng.uniform(-14, 14, 3)
     if shifted:
         white, black = np.array((215, 215, 225.0)), np.array((110, 35, 30.0))
