@@ -165,8 +165,8 @@ Ela não testa mão sobre o tabuleiro, borrão de movimento, a página nem o AR.
 peça branca em casa clara. Meta pedida: pelo menos 20° para cada lado da posição de calibração (30°
 se custar pouco), também olhando mais de cima ou mais baixo, sem piorar de frente.
 
-**Causa.** O erro de cor não se repetiu com o contorno certo: nenhum erro até 30° para os lados, nem
-na simulação nem nas fotos reais a 32°. Visto de lado, o contorno achado na imagem escorregava uma
+**Causa.** O erro de cor não se repetiu com o contorno certo: quase nenhum até 30° para os lados (até 0,4
+casa errada por leitura na simulação) e nenhum nas fotos reais a 32°. Visto de lado, o contorno achado na imagem escorregava uma
 fileira para a moldura do tabuleiro, e as casas eram lidas no lugar errado. É a causa mais provável
 do que se viu no óculos, **ainda não confirmada** lá.
 
@@ -175,9 +175,8 @@ do que se viu no óculos, **ainda não confirmada** lá.
   enviado sozinho). Nenhum diagnóstico do óculos foi analisado ainda.
 - [PR 26](https://github.com/zeuszcaio/xadrez-quest/pull/26), publicado às 19:35: cada fileira de
   fora precisa ter casas inequívocas, o que impede o contorno de escorregar para a moldura.
-- [PR 25](https://github.com/zeuszcaio/xadrez-quest/pull/25), na `main` às 19:47: leitura de cor
-  retreinada para contorno torto, olhar mais baixo e peça branca pálida. A publicação em
-  `/treinador-teste/` ainda não tinha saído quando isto foi escrito. A primeira tentativa foi
+- [PR 25](https://github.com/zeuszcaio/xadrez-quest/pull/25), publicado às 19:47: leitura de cor
+  retreinada para contorno torto, olhar mais baixo e peça branca pálida. A primeira tentativa foi
   barrada na revisão por piorar com branca pálida (42 de 56 lances, contra 51).
 
 **Simulado, calibrando só de frente, casas erradas por leitura:**
