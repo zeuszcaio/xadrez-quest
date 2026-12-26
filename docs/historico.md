@@ -112,33 +112,37 @@ Depois do teste, um cenário com esse deslocamento entrou na bateria.
 Do lance até a confirmação: de 3,3 s para 2,4 s. Com leitura lenta (940 ms), ainda há erros quando
 há roque grande com a mão na frente.
 
-## Versão nova (na `main`, ainda não publicada)
+## Itens novos: lado, bipes, motor e mão
 
-Pedidos das 16:17, para sair em `/treinador-teste/` sem mexer em `/treinador/`.
-
-**Já na `main`** ([PR 21](https://github.com/zeuszcaio/xadrez-quest/pull/21), com o
-[18](https://github.com/zeuszcaio/xadrez-quest/pull/18)):
+Pedidos das 16:17, publicados em `/treinador-teste/` às 16:51
+([PR 23](https://github.com/zeuszcaio/xadrez-quest/pull/23), com
+[18](https://github.com/zeuszcaio/xadrez-quest/pull/18),
+[19](https://github.com/zeuszcaio/xadrez-quest/pull/19),
+[21](https://github.com/zeuszcaio/xadrez-quest/pull/21) e
+[22](https://github.com/zeuszcaio/xadrez-quest/pull/22)). `/treinador/` não mudou.
+**Ainda não testado no óculos.**
 
 - Dica só para o lado escolhido, com o motor parado na vez do adversário.
 - Bipes diferentes para lance confirmado e sequência perdida, com opção de desligar.
 - FEN no painel, tempo e profundidade do motor no relatório.
 - Cálculo do motor de 0,8 s para 1,5 s.
+- Mão como prioridade: a imagem indica por quais casas a mão passou, e o lance ainda precisa bater
+  com as regras. As 64 casas continuam conferidas.
 
 **Por que o motor parecia fraco:** não foi achado defeito. Ele roda sem limite de nível, o FEN leva
 vez, roque e en passant, e dica de posição antiga é descartada. A causa provável, **não
 confirmada**, é a posição do app diferente da do tabuleiro (um lance lido errado ou a vez trocada).
 A profundidade no óculos ainda não foi medida.
 
-**Ainda fora:** a mão como prioridade na leitura das casas
-([PR 19](https://github.com/zeuszcaio/xadrez-quest/pull/19)), que depende da detecção da mão pela
-imagem ([PR 22](https://github.com/zeuszcaio/xadrez-quest/pull/22)). Até aqui só foi medida com um
-sinal de mão simulado.
+**Ficou de fora:** seguir a mão do próprio jogador pelo rastreamento de mãos do WebXR. A detecção
+pela imagem cobre a passagem de qualquer mão.
 
-**Simulado, nada no óculos:** 96 testes passam; 56 de 56 lances com a câmera parada e 51 de 56 com
-ela mudando, sem lance errado; profundidade de 20 a 23 com 1,5 s no computador. Com respostas rápidas,
-a 150 ms por leitura não sobra erro; a 940 ms ainda há lances perdidos.
+**Simulado:**
 
-<!-- VERSAO-NOVA: ao publicar, trocar o título, dizer o horário e se a mão entrou. -->
+- Da mão sair até o lance entrar: cerca de 0,8 s com a mão como guia e 0,93 s sem (2 rodadas de 8
+  lances, mão desenhada, nenhum lance errado nos dois casos).
+- Profundidade do motor de 20 a 23 com 1,5 s, no computador.
+- 98 testes passam.
 
 ## Bateria de lances simulados
 
@@ -155,7 +159,8 @@ Ela não testa mão sobre o tabuleiro, borrão de movimento, a página nem o AR.
 ## Ainda sem teste ou pendente
 
 - Seta na casa certa no óculos, inclusive depois de levantar e voltar.
-- Correções do contorno e dos lances rápidos no óculos.
+- Correções do contorno, lances rápidos e itens novos no óculos.
+- A detecção da mão com uma mão de verdade.
 - Modo avião no óculos (suposto funcionando por enquanto; conferir na fase 4).
 - Aquecimento do óculos.
 - Marcadores impressos.
