@@ -6,6 +6,7 @@ import { boardCorners3D, squarePoint } from './calibration.js';
 
 const FROM = 0x4a9eff;
 const TO = 0x3ddc84;
+const WRONG = 0xff3b30; // lance inválido: casas e seta de volta em vermelho
 const LIFT = 0.004; // metros acima do tabuleiro, para não brigar com a superfície
 
 function flat(color, opacity, points, order) {
@@ -63,6 +64,7 @@ export function createHintArrow(scene) {
     update(board, hint, matrix) {
       group.visible = !!(board && hint);
       if (!group.visible) return;
+      for (const [mesh, color] of [[from, FROM], [to, TO], [arrow, TO]]) mesh.material.color.setHex(hint.invalid ? WRONG : color);
       const next = `${hint.from}${hint.to}${board.x}${board.y}${board.z}${board.angle}${board.size}`;
       if (next !== key) build(board, hint);
       key = next;

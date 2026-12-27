@@ -120,6 +120,7 @@ export function drawPanel(ctx, view) {
   if (selected) ctx.fillText(`O que há em ${selected}?`, SIDE.x, 532);
   else if (position.choices?.length) ctx.fillText(position.lost ? 'Ou escolha o que houve:' : 'Escolha o lance:', SIDE.x, 572);
   else if (position.lost) wrap(ctx, 'Ou desfaça, ou toque uma casa para corrigir.', SIDE.x, 578, SIDE.w, 30);
+  else if (position.invalid) wrap(ctx, 'Volte a peça que está numa casa vermelha. O jogo segue sozinho.', SIDE.x, 528, SIDE.w, 30);
   else if (view.promotion) ctx.fillText('Promoveu para:', SIDE.x, 564);
   else {
     const help = view.mode === 'game'
@@ -160,7 +161,8 @@ function drawBoard(ctx, { position, selected, flipped, targets = [] }) {
     const name = squareName(i);
     ctx.fillStyle = (Math.floor(i / 8) + i) % 2 ? '#8a6a4f' : '#e7d3b0';
     ctx.fillRect(x, y, SIZE, SIZE);
-    if (position.uncertain.includes(name)) tint(ctx, x, y, 'rgba(255, 190, 0, .55)');
+    if (position.invalid?.from === name || position.invalid?.to === name) tint(ctx, x, y, 'rgba(225, 40, 40, .7)');
+    else if (position.uncertain.includes(name)) tint(ctx, x, y, 'rgba(255, 190, 0, .55)');
     if (position.board[i]) drawPiece(ctx, position.board[i], x + 6, y + 6, SIZE - 12);
     if (position.corrected.includes(name)) outline(ctx, x, y, '#2f6feb');
     if (selected === name) outline(ctx, x, y, '#ff3b81');

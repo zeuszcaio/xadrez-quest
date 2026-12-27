@@ -45,6 +45,8 @@ const chess = createChess({
     if (problem) diagnostic.problem(problem, { fen: message.fen, history: message.history });
     $('baixar').hidden = !diagnostic.ready;
     sound.position(message);
+    // Lance inválido: a seta vermelha sobre o tabuleiro mostra para onde a peça volta.
+    if (message.invalid) hint = { from: message.invalid.to, to: message.invalid.from, invalid: true };
     // No início a partida só vira "confirmed" depois de vista, e o Modelo só lê depois de
     // calibrar: a posição inicial conhecida vai como confirmada (interfaces v4.1, startGame).
     const start = !message.history.length;
@@ -82,6 +84,7 @@ function lines() {
       : !oriented ? 'Aqui na imagem, toque na borda rosa do tabuleiro onde estão as peças brancas.'
         : !stable ? 'Esperando: tabuleiro em movimento ou coberto.'
           : calibrating ? (position?.history?.length ? RESUMING : 'Calibrando as cores: posição inicial, sem a mão na frente e cabeça parada.')
+          : position?.invalid ? invalidLine(position.invalid)
           : position?.options?.length ? 'Não sei qual foi o lance. Escolha no diagrama.'
             : 'Faça um lance e olhe para o tabuleiro.';
   const ms = readingMs ? ` (${Math.round(readingMs.preprocess + readingMs.inference)} ms por leitura)` : '';
@@ -93,6 +96,8 @@ function lines() {
   ];
 }
 
+const invalidLine = ({ from, to, wrongTurn }) => `${wrongTurn ? 'Peça de quem não é a vez' : 'Lance inválido'}: volte a peça de ${to} para ${from}.`;
+
 // Com o tabuleiro calibrado no AR não há mais lado a perguntar nem cabeça parada a pedir.
 function calibratedLines() {
   const marking = session?.board.message();
@@ -102,6 +107,7 @@ function calibratedLines() {
   const first = !session.board.tracked ? 'Procurando o lugar do tabuleiro…'
     : tracking.health === 'ruim' ? 'Sem a seta no tabuleiro: o ajuste não bate com a imagem. A leitura continua.'
       : paused ? 'Leitura pausada: arrume as peças e toque em "Retomar leitura".'
+        : position?.invalid ? invalidLine(position.invalid)
         : position?.options?.length ? 'Não sei qual foi o lance. Escolha no diagrama.'
           : calibrating ? (position?.history?.length ? RESUMING : 'Calibrando as cores: deixe a posição inicial à vista.')
             : 'Faça um lance.';
