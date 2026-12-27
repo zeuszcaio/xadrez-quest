@@ -1,12 +1,12 @@
-// Cache do app completo. Script clássico, carregado pelo sw.js da raiz com importScripts.
+// Cache of the full app. Classic script, loaded by the root sw.js with importScripts.
 //
-// - Cada arquivo é guardado pela impressão digital (SHA-256) do conteúdo: uma versão
-//   nova baixa só o que mudou, e o que já baixou sobrevive a uma instalação que falhou.
-// - A versão nova só assume quando todos os arquivos estiverem guardados e conferidos.
-// - Ela espera o usuário pedir (ou fechar as abas) para não trocar o app no meio do uso.
+// - Each file is stored by the fingerprint (SHA-256) of its content: a new version
+//   downloads only what changed, and what was downloaded survives a failed installation.
+// - The new version only takes over when all files are stored and checked.
+// - It waits for the user to ask (or close the tabs) so as not to swap the app in the middle of use.
 (function (global) {
   const CACHE = 'xq-arquivos';
-  const PREFIX = 'xq-'; // a origem github.io é dividida com outros sites: só apagamos o que é nosso
+  const PREFIX = 'xq-'; // the github.io origin is shared with other sites: we only delete what is ours
 
   const hex = (buffer) => Array.from(new Uint8Array(buffer), (b) => b.toString(16).padStart(2, '0')).join('');
   const sha256 = async (buffer) => hex(await global.crypto.subtle.digest('SHA-256', buffer));
@@ -14,7 +14,7 @@
   const urlOf = (file, scope) => new URL(file.url, scope).href;
   const keyOf = (file, scope) => `${urlOf(file, scope)}?xqh=${file.hash}`;
 
-  // Devolve a resposta pronta para guardar, ou null se o conteúdo não for o esperado.
+  // Returns the response ready to store, or null if the content is not what was expected.
   async function verified(response, file) {
     if (!response || !response.ok) return null;
     const bytes = await response.arrayBuffer();
@@ -24,7 +24,7 @@
   }
 
   async function download(file, scope) {
-    // A cópia deixada pelo service worker da fase 1 evita baixar os arquivos grandes de novo.
+    // The copy left by the phase 1 service worker avoids downloading the large files again.
     const old = await global.caches.match(urlOf(file, scope));
     const reused = old && (await verified(old, file));
     if (reused) return reused;
@@ -41,7 +41,7 @@
     const bytesTotal = manifest.files.reduce((sum, f) => sum + f.size, 0);
     let done = 0;
     let bytesDone = 0;
-    // Um por vez: poupa memória com os arquivos de dezenas de MB.
+    // One at a time: saves memory with files of tens of MB.
     for (const file of manifest.files) {
       const key = keyOf(file, scope);
       if (!(await cache.match(key))) await cache.put(key, await download(file, scope));
@@ -72,7 +72,7 @@
     };
   }
 
-  // Devolve o arquivo da lista que corresponde ao pedido, ignorando ?consulta e #âncora.
+  // Returns the file in the list that matches the request, ignoring ?query and #anchor.
   function lookup(manifest, scope, requestUrl) {
     const url = new URL(requestUrl);
     url.search = '';
@@ -86,7 +86,7 @@
     const key = keyOf(file, scope);
     const hit = await cache.match(key);
     if (hit) return hit;
-    // O navegador apagou o arquivo: baixa de novo e confere antes de guardar.
+    // The browser deleted the file: download it again and check before storing.
     const response = await global.fetch(key, { cache: 'no-store' });
     const fresh = await verified(response.clone(), file);
     if (!fresh) return response;

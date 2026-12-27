@@ -1,4 +1,4 @@
-// Imagem RGBA + 4 cantos -> tensor [64, 4, 96, 64] em 0..1 (RGB + máscara da casa).
+// RGBA image + 4 corners -> tensor [64, 4, 96, 64] in 0..1 (RGB + square mask).
 import { CROP_W, CROP_H, projection, squareCrop } from './geometry.js';
 
 export const CHANNELS = 4;
@@ -19,11 +19,11 @@ function inside(poly, x, y) {
 }
 
 /**
- * @param {Uint8ClampedArray|Uint8Array} rgba pixels do quadro inteiro
+ * @param {Uint8ClampedArray|Uint8Array} rgba pixels of the whole frame
  * @param {number} width
  * @param {number} height
  * @param {[number, number][]} corners a8, h8, h1, a1
- * @param {Float32Array} [out] buffer reutilizável de 64*4*96*64 posições
+ * @param {Float32Array} [out] reusable buffer of 64*4*96*64 positions
  */
 export function boardTensor(rgba, width, height, corners, out = new Float32Array(64 * CHANNELS * PLANE)) {
   const P = projection(corners, width, height);

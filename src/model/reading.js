@@ -1,6 +1,6 @@
-// Saída do modelo -> BoardReading (interfaces v4, item 4).
-// Modelo de cor [64, 3]: vazia, branca, preta. O tipo fica null.
-// Modelo de tipo [64, 13]: vazia e depois 1..12 na ordem de CLASSES (igual a ml/render.py).
+// Model output -> BoardReading (interfaces v4, item 4).
+// Color model [64, 3]: empty, white, black. The type stays null.
+// Type model [64, 13]: empty and then 1..12 in the order of CLASSES (same as ml/render.py).
 export const CLASSES = [null, 'P', 'N', 'B', 'R', 'Q', 'K', 'p', 'n', 'b', 'r', 'q', 'k'];
 export const COLORS = [null, 'w', 'b'];
 

@@ -1,4 +1,4 @@
-// Localiza o tabuleiro pelos marcadores impressos. Cada quadro é independente.
+// Locates the board from the printed markers. Each frame is independent.
 import { AR } from './vendor/aruco.js';
 import { applyH, fitH, ransacH, BOARD_CORNERS } from './homography.js';
 import { toGray, sample } from './image.js';
@@ -6,9 +6,9 @@ import { toGray, sample } from './image.js';
 export const DICTIONARY = 'ARUCO_MIP_36h12';
 
 /**
- * Posição dos marcadores em unidades de casa (origem no canto a8, x para h8, y para a1).
- * `size` é o lado do quadrado preto (60 mm em casas de 50 mm; ver marcadores.svg). O padrão é só um chute
- * de um marcador na diagonal de cada canto: para acertar, calibre com learnLayout().
+ * Marker positions in square units (origin at corner a8, x toward h8, y toward a1).
+ * `size` is the side of the black square (60 mm on 50 mm squares; see marcadores.svg). The default is only a guess
+ * of one marker diagonal to each corner: to get it right, calibrate with learnLayout().
  */
 export function defaultLayout({ size = 1.2, gap = 0.3 } = {}) {
   const lo = -gap - size, hi = 8 + gap;
@@ -16,7 +16,7 @@ export function defaultLayout({ size = 1.2, gap = 0.3 } = {}) {
   return { 0: square(lo, lo), 1: square(hi, lo), 2: square(hi, hi), 3: square(lo, hi) };
 }
 
-// Ajusta uma reta à borda preto→branco do marcador, com precisão de subpixel.
+// Fits a line to the marker's black→white edge, with subpixel precision.
 function edgeLine(gray, a, b, reach) {
   const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
   const nx = -dy / len, ny = dx / len;
@@ -63,7 +63,7 @@ export function createMarkerLocator({ layout = null } = {}) {
   let current = layout || defaultLayout();
   let calibrated = !!layout;
 
-  // Passadas extras com janela maior recuperam marcadores borrados ou mal iluminados.
+  // Extra passes with a larger window recover blurred or badly lit markers.
   function detectRaw(imageData) {
     const byId = new Map();
     const wanted = Object.keys(current).length;
@@ -84,7 +84,7 @@ export function createMarkerLocator({ layout = null } = {}) {
     get layout() { return current; },
     get calibrated() { return calibrated; },
     detect,
-    /** Aprende onde os marcadores estão a partir dos 4 cantos marcados à mão num quadro. */
+    /** Learns where the markers are from the 4 corners marked by hand on a frame. */
     learnLayout(imageData, boardCorners) {
       const h = fitH(boardCorners, BOARD_CORNERS);
       const found = detect(imageData);
@@ -107,7 +107,7 @@ export function createMarkerLocator({ layout = null } = {}) {
       const fit = ransacH(src, dst, tol, 60);
       if (!fit) return null;
       const used = new Set(fit.inliers.map((i) => i >> 2)).size;
-      // Com um só marcador a extrapolação erra por várias casas: melhor dizer que não achou.
+      // With a single marker the extrapolation is off by several squares: better to say it was not found.
       if (used < 2) return null;
       const confidence = [0, 0, 0.8, 0.95, 1][used] * (fit.inliers.length / src.length) * (calibrated ? 1 : 0.4);
       return { corners: BOARD_CORNERS.map((p) => applyH(fit.h, p)), confidence, h: fit.h, markers: used };

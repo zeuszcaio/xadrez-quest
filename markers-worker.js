@@ -1,4 +1,4 @@
-// Detecção dos marcadores ArUco (dicionário MIP 36h12) fora da thread principal.
+// ArUco marker detection (MIP 36h12 dictionary) off the main thread.
 importScripts('./vendor/aruco/cv.js', './vendor/aruco/aruco.js');
 
 const detector = new AR.Detector({ dictionaryName: 'ARUCO_MIP_36h12', maxHammingDistance: 5 });

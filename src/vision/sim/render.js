@@ -1,6 +1,6 @@
-// Quadros simulados: mesa, tabuleiro, marcadores, peças (cilindros com altura, que
-// escondem o que está atrás), borrão de movimento, luz irregular e ruído.
-// Unidade do mundo = 1 casa (~5 cm). Plano da mesa z = 0, z para cima.
+// Simulated frames: table, board, markers, pieces (cylinders with height, which
+// hide what is behind), motion blur, uneven light and noise.
+// World unit = 1 square (~5 cm). Table plane z = 0, z up.
 import { AR } from '../vendor/aruco.js';
 import { DICTIONARY, defaultLayout } from '../markers.js';
 import { applyH, fitH } from '../homography.js';
@@ -41,15 +41,15 @@ function planeColor(s, x, y) {
   for (const m of s.markers) {
     const [u, v] = applyH(m.toUnit, [x, y]);
     if (u < -0.125 || u > 1.125 || v < -0.125 || v > 1.125) continue;
-    if (m.covered) return 120; // mão ou objeto em cima
-    if (u < 0 || u >= 1 || v < 0 || v >= 1) return 225; // margem branca
+    if (m.covered) return 120; // hand or object on top
+    if (u < 0 || u >= 1 || v < 0 || v >= 1) return 225; // white margin
     const c = (u * 8) | 0, r = (v * 8) | 0;
     if (c === 0 || c === 7 || r === 0 || r === 7) return 25;
     return m.bits[(r - 1) * 6 + (c - 1)] === '1' ? 225 : 25;
   }
   if (x >= 0 && x < 8 && y >= 0 && y < 8) return (((x | 0) + (y | 0)) & 1) ? 95 : 190;
-  if (x > -0.3 && x < 8.3 && y > -0.3 && y < 8.3) return 70; // borda do tabuleiro
-  return 140 + 18 * Math.sin(x * 2.3 + Math.sin(y * 1.7)) + 10 * Math.sin(y * 9.1 + x); // madeira
+  if (x > -0.3 && x < 8.3 && y > -0.3 && y < 8.3) return 70; // board edge
+  return 140 + 18 * Math.sin(x * 2.3 + Math.sin(y * 1.7)) + 10 * Math.sin(y * 9.1 + x); // wood
 }
 
 function trace(s, pieces, o, d) {
@@ -69,7 +69,7 @@ function trace(s, pieces, o, d) {
   return v;
 }
 
-/** Câmera em `eye` olhando para `target`, com guinada/arfagem extras em radianos. */
+/** Camera at `eye` looking at `target`, with extra yaw/pitch in radians. */
 export function camera({ width = 1280, height = 960, hfov = 73, eye = [4, 14.5, 10], target = [4, 4.6, 0], yaw = 0, pitch = 0, roll = 0 }) {
   const f = width / 2 / Math.tan((hfov * Math.PI) / 360);
   const sub = (a, b) => a.map((v, i) => v - b[i]);
@@ -78,7 +78,7 @@ export function camera({ width = 1280, height = 960, hfov = 73, eye = [4, 14.5, 
   let fw = norm(sub(target, eye));
   const az = Math.atan2(fw[1], fw[0]) + yaw, el = Math.asin(fw[2]) + pitch;
   fw = [Math.cos(el) * Math.cos(az), Math.cos(el) * Math.sin(az), Math.sin(el)];
-  // (x para h, y para as brancas, z para cima) é um sistema canhoto: daí a ordem dos produtos.
+  // (x toward h, y toward white, z up) is a left-handed system: hence the order of the products.
   let right = norm(cross([0, 0, 1], fw));
   let down = cross(right, fw);
   const cr = Math.cos(roll), sr = Math.sin(roll);
@@ -95,8 +95,8 @@ export function camera({ width = 1280, height = 960, hfov = 73, eye = [4, 14.5, 
 }
 
 /**
- * @param poses parâmetros de camera() ao longo da exposição (1 = sem borrão)
- * @returns {{width,height,data,truth}} `truth` = cantos verdadeiros no meio da exposição
+ * @param poses camera() parameters over the exposure (1 = no blur)
+ * @returns {{width,height,data,truth}} `truth` = true corners at mid-exposure
  */
 export function render(s, poses, { light = 'clara', seed = 7 } = {}) {
   const rand = rng(seed);
@@ -105,7 +105,7 @@ export function render(s, poses, { light = 'clara', seed = 7 } = {}) {
   const data = new Uint8ClampedArray(width * height * 4);
   const [gain, ramp, noise] = light === 'clara' ? [1, 0.15, 3] : [0.55, 0.45, 7];
   const samples = Math.max(cams.length, 2);
-  // Grade de blocos de 32 px com as peças que podem aparecer em cada um.
+  // Grid of 32 px blocks with the pieces that may appear in each.
   const B = 32, bw = Math.ceil(width / B), bh = Math.ceil(height / B);
   const bins = Array.from({ length: bw * bh }, () => new Set());
   for (const c of cams) for (const p of s.pieces) {
@@ -132,7 +132,7 @@ export function render(s, poses, { light = 'clara', seed = 7 } = {}) {
   return { width, height, data, truth };
 }
 
-/** Poses durante uma exposição, girando a cabeça a `degPerSec`. */
+/** Poses during an exposure, turning the head at `degPerSec`. */
 export function exposure(base, degPerSec, direction = 0, exposureMs = 16, steps = 6) {
   if (!degPerSec) return [base];
   const total = (degPerSec * exposureMs / 1000) * Math.PI / 180;
@@ -142,7 +142,7 @@ export function exposure(base, degPerSec, direction = 0, exposureMs = 16, steps 
   });
 }
 
-/** Erro do pior canto, em fração do lado de uma casa. */
+/** Error of the worst corner, as a fraction of a square side. */
 export function cornerError(found, truth) {
   const side = [0, 1, 2, 3].reduce((s, i) => s + Math.hypot(truth[i][0] - truth[(i + 1) % 4][0], truth[i][1] - truth[(i + 1) % 4][1]), 0) / 32;
   return Math.max(...truth.map((p, i) => Math.hypot(p[0] - found[i][0], p[1] - found[i][1]))) / side;

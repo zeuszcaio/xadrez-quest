@@ -1,9 +1,9 @@
-// "Salvar diagnóstico": o quadro que a leitura usou, só com o tabuleiro (o resto da sala é
-// pintado de preto), o contorno, o ângulo e as 64 casas. Fica na memória do óculos até o
-// usuário baixar o arquivo; nada é enviado.
+// "Salvar diagnóstico" (save diagnostics): the frame the reading used, only the board (the rest of
+// the room is painted black), the outline, the angle and the 64 squares. It stays in headset memory
+// until the user downloads the file; nothing is sent.
 const KEEP_PROBLEMS = 5;
-const PIECE = 2.2;  // altura coberta acima do tabuleiro, em casas (o rei tem umas 2)
-const MARGIN = 0.5; // casas além das bordas, para um contorno torto aparecer
+const PIECE = 2.2;  // height covered above the board, in squares (the king is about 2)
+const MARGIN = 0.5; // squares beyond the edges, so that a crooked outline shows
 
 function hull(points) {
   const sorted = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
@@ -20,11 +20,11 @@ function hull(points) {
   return [...half(sorted), ...half(sorted.reverse())];
 }
 
-/** Região da imagem a guardar: o tabuleiro com uma folga, mais a altura das peças. */
+/** Image region to keep: the board with some margin, plus the height of the pieces. */
 export function cropPlan(corners, up, width, height) {
   const center = [0, 1].map((n) => corners.reduce((s, p) => s + p[n], 0) / 4);
   const wide = corners.map((p) => p.map((v, n) => center[n] + (v - center[n]) * (1 + MARGIN / 4)));
-  // Sem a direção da altura (não calibrado), sobe na imagem: é para onde as peças aparecem.
+  // Without the height direction (not calibrated), go up in the image: that is where pieces appear.
   const side = Math.hypot(corners[1][0] - corners[0][0], corners[1][1] - corners[0][1]) / 8;
   const top = wide.map((p, i) => {
     const [dx, dy] = up?.[i] ?? [0, -side];
@@ -58,7 +58,7 @@ export function createDiagnostic({ render = renderImage } = {}) {
   const frames = new Map(); // frameId -> BoardCorners
   let latest = null;        // { corners, reading, image }
   const problems = [];
-  let saved = null;         // foto do botão
+  let saved = null;         // button photo
 
   function capture(reason, extra) {
     if (!latest?.image || !latest.corners.corners) return null;
@@ -76,13 +76,13 @@ export function createDiagnostic({ render = renderImage } = {}) {
   }
 
   return {
-    /** BoardCorners como foi para o Modelo. */
+    /** BoardCorners as it went to the Model. */
     corners(message) {
       frames.set(message.frameId, message);
       if (frames.size > 30) frames.delete(frames.keys().next().value);
     },
 
-    /** Leitura pronta e o quadro dela (ImageBitmap, que passa a ser deste módulo). */
+    /** Reading done and its frame (ImageBitmap, which now belongs to this module). */
     reading(message, image) {
       const corners = frames.get(message.frameId);
       if (!corners || !image) return image?.close();
@@ -90,7 +90,7 @@ export function createDiagnostic({ render = renderImage } = {}) {
       latest = { corners, reading: message, image };
     },
 
-    /** Guarda a leitura atual como um momento de problema (lance perdido, dúvida...). */
+    /** Stores the current reading as a problem moment (lost move, doubt...). */
     problem(reason, extra) {
       const taken = capture(reason, extra);
       if (!taken) return;
@@ -98,7 +98,7 @@ export function createDiagnostic({ render = renderImage } = {}) {
       if (problems.length > KEEP_PROBLEMS) problems.shift();
     },
 
-    /** Botão: guarda a leitura atual. Falso se ainda não houve leitura. */
+    /** Button: stores the current reading. False if there is no reading yet. */
     save(extra) {
       saved = capture('botão', extra) ?? saved;
       return saved !== null;
@@ -106,7 +106,7 @@ export function createDiagnostic({ render = renderImage } = {}) {
 
     get ready() { return saved !== null || problems.length > 0; },
 
-    /** O arquivo para baixar. */
+    /** The file to download. */
     file(extra) {
       return JSON.stringify({ ...extra, saved, problems });
     },

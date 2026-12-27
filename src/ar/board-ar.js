@@ -1,5 +1,5 @@
-// Tabuleiro no AR: os 4 toques da calibração, a âncora, a pose da cabeça em relação a ela e o
-// contorno desenhado sobre o tabuleiro real (para conferir o alinhamento a olho).
+// Board in AR: the 4 calibration taps, the anchor, the head pose relative to it and the
+// outline drawn over the real board (to check the alignment by eye).
 import * as THREE from '../../vendor/three.module.js';
 import { createBoardAnchor } from './anchor.js';
 import { boardCorners3D, boardFromTouches } from './calibration.js';
@@ -20,7 +20,7 @@ function load() {
 export function createBoardAR({ session, scene, tracking, getHint = () => null }) {
   const anchor = createBoardAnchor(session);
   let handle = load()?.handle ?? null;
-  let touches = null; // pontos já tocados, enquanto marca
+  let touches = null; // points already tapped, while marking
   let problem = '';
   let tracked = false;
 
@@ -30,7 +30,7 @@ export function createBoardAR({ session, scene, tracking, getHint = () => null }
     scene.add(dot);
     return dot;
   });
-  // Onde o próximo toque vai cair, à vista enquanto marca: é a bolinha que encosta no canto.
+  // Where the next tap will land, visible while marking: it is the small ball that touches the corner.
   const tips = [0, 1].map(() => {
     const tip = new THREE.Mesh(new THREE.SphereGeometry(0.005), new THREE.MeshBasicMaterial({ color: 0xffd23f }));
     tip.visible = false;
@@ -50,7 +50,7 @@ export function createBoardAR({ session, scene, tracking, getHint = () => null }
   function save() {
     const calibration = tracking.calibration;
     if (!handle || !calibration) return;
-    // Guarda o tabuleiro tocado (o ajustado andaria um pouco a cada sessão) e a câmera só se boa.
+    // Stores the tapped board (the fitted one would drift a little each session) and the camera only if good.
     const camera = calibration.trusted ? calibration.state.camera : undefined;
     localStorage.setItem(STORAGE, JSON.stringify({ handle, board: tracking.board, camera }));
   }
@@ -68,7 +68,7 @@ export function createBoardAR({ session, scene, tracking, getHint = () => null }
     get marking() { return touches !== null; },
     get tracked() { return tracked; },
 
-    /** Texto para o painel enquanto marca, ou o aviso pendente. */
+    /** Text for the panel while marking, or the pending notice. */
     message() {
       if (touches) return `Toque o canto ${touches.length + 1} de 4 encostando a bolinha amarela no tabuleiro (controle ou indicador): ${STEPS[touches.length]}`;
       return problem;
@@ -80,7 +80,7 @@ export function createBoardAR({ session, scene, tracking, getHint = () => null }
       dots.forEach((dot) => { dot.visible = false; });
     },
 
-    /** Pontos (ou null) onde cada controle ou dedo tocaria agora. */
+    /** Points (or null) where each controller or finger would touch now. */
     preview(points) {
       tips.forEach((tip, i) => {
         tip.visible = !!(touches && points[i]);
@@ -88,7 +88,7 @@ export function createBoardAR({ session, scene, tracking, getHint = () => null }
       });
     },
 
-    /** Um toque em `point` (espaço de referência). Devolve false se não estava marcando. */
+    /** A tap at `point` (reference space). Returns false if it was not marking. */
     touch(point) {
       if (!touches) return false;
       dots[touches.length].position.copy(point);
@@ -132,16 +132,16 @@ export function createBoardAR({ session, scene, tracking, getHint = () => null }
       }
       outline.visible = tracked;
       if (tracked) {
-        const { board } = tracking; // o tocado: o ajuste da câmera não desloca o desenho
+        const { board } = tracking; // the tapped one: the camera fit does not move the drawing
         const attribute = outline.geometry.attributes.position;
         boardCorners3D(board).forEach((c, i) => attribute.setXYZ(i, ...c));
         attribute.needsUpdate = true;
         outline.matrix.copy(anchor.matrix);
       }
-      // Se a imagem deixou de concordar, o desenho pode estar no lugar errado: some.
+      // If the image stopped agreeing, the drawing may be in the wrong place: it disappears.
       const trustworthy = tracked && tracking.health !== 'ruim';
       outline.visible = trustworthy;
-      // Sem a seta enquanto recalibra.
+      // No arrow while recalibrating.
       arrow.update(trustworthy && !touches ? tracking.board : null, getHint(), anchor.matrix);
       const at = new THREE.Vector3().setFromMatrixPosition(anchor.matrix);
       tracking.setAnchor(`${anchor.status}${tracked ? '' : ', não rastreada agora'}`, tracked ? at.toArray() : null);

@@ -1,45 +1,46 @@
-# Cache do app completo (modo offline)
+# Cache of the full app (offline mode)
 
-## Como funciona
-- `src/pwa/gerar-precache.mjs` lista os arquivos do app com tamanho e SHA-256 em `src/pwa/precache.js`.
-- `src/pwa/sw-core.js` guarda cada arquivo pela impressão digital. Uma versão nova baixa só o que mudou.
-- Arquivo diferente do esperado faz a instalação falhar; a versão anterior continua funcionando.
-- Uma instalação interrompida aproveita o que já baixou na tentativa seguinte.
-- A versão nova fica em espera até o usuário aplicar (`aoAtualizacao` em `src/pwa/cliente.js`) ou fechar as abas.
-- Só apaga caches com prefixo `xq-`, porque `zeuszcaio.github.io` é uma origem dividida com outros sites do mesmo usuário.
+## How it works
+- `src/pwa/gerar-precache.mjs` lists the app's files with size and SHA-256 in `src/pwa/precache.js`.
+- `src/pwa/sw-core.js` stores each file by its fingerprint. A new version downloads only what changed.
+- A file different from expected makes the installation fail; the previous version keeps working.
+- An interrupted installation reuses what was already downloaded on the next attempt.
+- The new version waits until the user applies it (`aoAtualizacao` in `src/pwa/cliente.js`) or closes the tabs.
+- It only deletes caches with the `xq-` prefix, because `zeuszcaio.github.io` is an origin shared with the same user's other sites.
 
-## O que falta para entrar em uso (depois da fase 1)
-O `sw.js` da raiz e a página são do módulo Câmera e AR. O PWA não os editou.
+## What is missing to put it in use (after phase 1)
+The root `sw.js` and the page belong to the Camera and AR module. The PWA did not edit them.
 
-1. `sw.js` passa a ter o conteúdo de `src/pwa/sw.raiz.js`.
-2. A página troca o `register('./sw.js')` por `iniciarOffline(...)`, mostra o progresso e oferece
-   "Atualizar" só fora do AR.
-3. Um link para `src/pwa/licencas.html` na página.
-4. Gerar e versionar a lista: `node src/pwa/gerar-precache.mjs`.
+1. `sw.js` takes the contents of `src/pwa/sw.raiz.js`.
+2. The page replaces `register('./sw.js')` with `iniciarOffline(...)`, shows progress and offers
+   "Atualizar" (update) only outside AR.
+3. A link to `src/pwa/licencas.html` on the page.
+4. Generate and commit the list: `node src/pwa/gerar-precache.mjs`.
 
-**Cuidado:** o projeto não tem etapa de build. Depois do passo 4, toda mudança em arquivo do app
-exige gerar a lista de novo, senão a instalação é recusada e o óculos fica na versão antiga.
-`node src/pwa/gerar-precache.mjs --check` acusa o esquecimento. A saída definitiva é publicar o
-Pages por GitHub Actions gerando a lista na hora, o que muda a configuração do Pages.
+**Careful:** the project has no build step. After step 4, every change to an app file requires
+generating the list again, otherwise the installation is refused and the headset stays on the old
+version. `node src/pwa/gerar-precache.mjs --check` reports the omission. The lasting solution is to
+publish Pages with GitHub Actions, generating the list at that moment, which changes the Pages
+settings.
 
-O cache guarda a raiz, `src/`, `vendor/` e `models/`. **`ml/` fica fora:** o ONNX que o app usa
-precisa ser publicado em `models/` ou `src/model/`.
+The cache stores the root, `src/`, `vendor/` and `models/`. **`ml/` is left out:** the ONNX the app uses
+must be published in `models/` or `src/model/`.
 
-Arquivos de teste ficam fora do app quando estão em pastas `teste/`, `testes/`, `simulados/`,
-`mocks/` ou terminam em `.test.js`.
+Test files stay out of the app when they are in `teste/`, `testes/`, `simulados/` or `mocks/` folders
+or end in `.test.js`.
 
-## Testes
+## Tests
 ```
 node --test src/pwa/teste/*.test.mjs
-node src/pwa/teste/navegador.mjs    # Chromium com Playwright
+node src/pwa/teste/navegador.mjs    # Chromium with Playwright
 ```
 
-## Não testado
-- Nada foi testado num Quest, nem no GitHub Pages.
-- Download de 55 MB em rede lenta: o navegador limita a duração da instalação.
-- Quanto espaço o navegador do óculos concede e se ele mantém o cache.
-- Instalar como app (pode exigir ícones PNG no manifesto, que é da Câmera e AR).
+## Not tested
+- Nothing was tested on a Quest or on GitHub Pages.
+- Downloading 55 MB on a slow network: the browser limits how long installation can take.
+- How much storage the headset browser grants and whether it keeps the cache.
+- Installing as an app (may need PNG icons in the manifest, which belongs to Camera and AR).
 
-## Para a fase de desempenho
-O GitHub Pages não envia COOP/COEP, então o WASM roda com uma thread. Um service worker pode
-acrescentar esses cabeçalhos; não foi feito nem testado. O Stockfish de uma thread não precisa deles.
+## For the performance phase
+GitHub Pages does not send COOP/COEP, so WASM runs with one thread. A service worker can add those
+headers; this was not done or tested. Single-thread Stockfish does not need them.

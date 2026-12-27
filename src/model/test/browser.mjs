@@ -1,7 +1,7 @@
-// Ponta a ponta no Chromium: Worker + ONNX Runtime Web (WASM, uma thread).
-// Uso: node src/model/test/browser.mjs quadro.jpg quadro.json [pasta_vendor]
-// O JSON tem { corners, labels, fen }; gere com `python ml/tests/make_frame.py`.
-// Precisa do pacote `playwright` e do vendor/ da fase 1.
+// End to end in Chromium: Worker + ONNX Runtime Web (WASM, one thread).
+// Usage: node src/model/test/browser.mjs frame.jpg frame.json [vendor_folder]
+// The JSON has { corners, labels, fen }; generate it with `python ml/tests/make_frame.py`.
+// Needs the `playwright` package and the phase 1 vendor/.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
@@ -51,7 +51,7 @@ const { runs: result, side } = await page.evaluate(async ({ corners, fen }) => {
   worker.postMessage({ type: 'position', mode: 'game', status: 'confirmed', history: [], fen });
   const blob = await (await fetch('/frame')).blob();
   const runs = [];
-  // Sem orientação: cantos a partir de h8, então as brancas ficam no lado 1.
+  // No orientation: corners starting at h8, so white is on side 1.
   const unoriented = await createImageBitmap(blob);
   worker.postMessage({ type: 'frame', frameId: 0, t: 0, width: unoriented.width, height: unoriented.height, image: unoriented }, [unoriented]);
   worker.postMessage({ type: 'boardCorners', frameId: 0, t: 0, corners: [...corners.slice(1), corners[0]], oriented: false, stable: true, confidence: 1, source: 'lines' });
@@ -62,7 +62,7 @@ const { runs: result, side } = await page.evaluate(async ({ corners, fen }) => {
     worker.postMessage({ type: 'frame', frameId, t: performance.now(), width: bitmap.width, height: bitmap.height, image: bitmap }, [bitmap]);
     worker.postMessage({ type: 'boardCorners', frameId, t: performance.now(), corners, oriented: true, stable: true, confidence: 1, source: 'manual' });
     const done = await wait('frameDone');
-    // Os primeiros quadros só calibram: FrameDone sem BoardReading.
+    // The first frames only calibrate: FrameDone without BoardReading.
     if (!done.dropped) runs.push({ reading: await wait('boardReading'), done });
   }
   return { runs, side };

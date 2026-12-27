@@ -1,14 +1,14 @@
-"""Lista das posições que a tela de captura dita. Uso: python ml/capture_positions.py
+"""List of the positions the capture screen dictates. Usage: python ml/capture_positions.py
 
-Treino: 6 arrumações com as 32 peças em casas sorteadas, para cada peça aparecer em vários
-lugares. Teste (meta da fase 2): 20 posições de uma partida, um lance por vez.
+Training: 6 layouts with the 32 pieces on random squares, so that each piece shows up in several
+places. Test (phase 2 goal): 20 positions of one game, one move at a time.
 """
 import json
 import random
 from pathlib import Path
 
 SET = "PPPPPPPPNNBBRRQKppppppppnnbbrrqk"
-# Abertura da Partida da Ópera (Morphy, 1858), 19 lances: com a inicial, 20 posições.
+# Opening of the Opera Game (Morphy, 1858), 19 moves: with the initial one, 20 positions.
 GAME = ("e2e4 e7e5 g1f3 d7d6 d2d4 c8g4 d4e5 g4f3 d1f3 d6e5 f1c4 g8f6 f3b3 d8e7 b1c3 c7c6 "
         "c1g5 b7b5 c3b5").split()
 
@@ -32,7 +32,7 @@ def index(square):
 
 
 def arrangements(n=6, seed=1):
-    """Escolhe casas para que cada tipo de peça repita o menos possível o mesmo lugar."""
+    """Picks squares so that each piece type repeats the same place as little as possible."""
     rng = random.Random(seed)
     used = {p: [] for p in set(SET)}
     for _ in range(n):

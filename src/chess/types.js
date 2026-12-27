@@ -1,4 +1,4 @@
-// Formatos das interfaces entre módulos (v3.1) usados por este módulo. Só tipos.
+// Formats of the interfaces between modules (v3.1) used by this module. Types only.
 
 /** @typedef {{piece: string|null, p: number}} SquareReading */
 /** @typedef {{type: "boardReading", frameId: number, t: number, squares: SquareReading[]}} BoardReading */

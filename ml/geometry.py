@@ -1,18 +1,18 @@
-"""Geometria dos recortes. Espelho de src/model/geometry.js: mudou aqui, mude lá.
+"""Geometry of the crops. Mirror of src/model/geometry.js: changed here, change there.
 
-Tabuleiro: u em [0,8] de a para h, v em [0,8] da fileira 8 para a 1, altura em casas.
-Cantos da imagem na ordem a8, h8, h1, a1.
+Board: u in [0,8] from a to h, v in [0,8] from rank 8 to 1, height in squares.
+Image corners in the order a8, h8, h1, a1.
 """
 import numpy as np
 
 CROP_W, CROP_H = 64, 96
-PIECE_HEIGHT = 1.9      # altura da caixa recortada, em casas (rei ~ 1,7)
-FOOTPRINT_INSET = 0.08  # margem da base usada para calcular o recorte
+PIECE_HEIGHT = 1.9      # height of the cropped box, in squares (king ~ 1.7)
+FOOTPRINT_INSET = 0.08  # base margin used to compute the crop
 BOARD_CORNERS = [(0, 0), (8, 0), (8, 8), (0, 8)]
 
 
 def homography(corners):
-    """Matriz 3x3 que leva (u, v) do tabuleiro a pixels."""
+    """3x3 matrix that maps board (u, v) to pixels."""
     a, b = [], []
     for (u, v), (x, y) in zip(BOARD_CORNERS, corners):
         a.append([u, v, 1, 0, 0, 0, -x * u, -x * v]); b.append(x)
@@ -22,7 +22,7 @@ def homography(corners):
 
 
 def projection(corners, width, height):
-    """Matriz 3x4 (u, v, altura, 1) -> pixels, supondo o ponto principal no centro."""
+    """3x4 matrix (u, v, height, 1) -> pixels, assuming the principal point at the center."""
     H = homography(corners)
     cx, cy = width / 2, height / 2
     T = np.array([[1, 0, -cx], [0, 1, -cy], [0, 0, 1]], float)
@@ -32,12 +32,12 @@ def projection(corners, width, height):
     b1 = g1[2] * g2[2]
     a2 = g1[0] ** 2 + g1[1] ** 2 - g2[0] ** 2 - g2[1] ** 2
     b2 = g1[2] ** 2 - g2[2] ** 2
-    # a * (1/f^2) + b = 0 nas duas restrições; mínimos quadrados.
+    # a * (1/f^2) + b = 0 in the two constraints; least squares.
     den = a1 * a1 + a2 * a2
     x = -(a1 * b1 + a2 * b2) / den if den > 0 else 0.0
     f = 1 / np.sqrt(x) if x > 0 else 0.0
     if not 0.4 * width <= f <= 2.0 * width:
-        f = 0.8 * width  # olhar quase reto para baixo não define f
+        f = 0.8 * width  # looking almost straight down does not define f
     Kinv = np.diag([1 / f, 1 / f, 1.0])
     r1, r2, t = (Kinv @ G).T
     scale = (np.linalg.norm(r1) + np.linalg.norm(r2)) / 2
@@ -46,7 +46,7 @@ def projection(corners, width, height):
     r1, r2, t = r1 / scale, r2 / scale, t / scale
     n = np.cross(r1, r2)
     n /= np.linalg.norm(n)
-    if np.dot(n, t) > 0:  # a normal precisa apontar para o lado da câmera
+    if np.dot(n, t) > 0:  # the normal has to point to the camera side
         n = -n
     K = np.diag([f, f, 1.0])
     col = scale * (K @ n)
@@ -61,7 +61,7 @@ def project(P, points):
 
 
 def square_crop(P, index):
-    """(x0, y0, largura, altura) do recorte e polígono da base em coordenadas do recorte."""
+    """(x0, y0, width, height) of the crop and base polygon in crop coordinates."""
     col, row = index % 8, index // 8
     i = FOOTPRINT_INSET
     pts = [(col + du, row + dv, h)
@@ -83,7 +83,7 @@ def square_crop(P, index):
 
 
 def polygon_mask(poly):
-    """Máscara CROP_H x CROP_W (0 ou 255) do polígono convexo, testando o centro do pixel."""
+    """CROP_H x CROP_W mask (0 or 255) of the convex polygon, testing the pixel center."""
     ys, xs = np.mgrid[0:CROP_H, 0:CROP_W] + 0.5
     signs = []
     for k in range(4):
@@ -94,7 +94,7 @@ def polygon_mask(poly):
 
 
 def crops(rgb, corners):
-    """64 recortes uint8 [64, 4, CROP_H, CROP_W] (RGB + máscara da casa)."""
+    """64 uint8 crops [64, 4, CROP_H, CROP_W] (RGB + square mask)."""
     height, width = rgb.shape[:2]
     P = projection(corners, width, height)
     out = np.zeros((64, 4, CROP_H, CROP_W), np.uint8)

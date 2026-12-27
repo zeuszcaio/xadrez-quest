@@ -1,19 +1,19 @@
-// Calibração única no espaço do óculos (interfaces v5, "Tabuleiro fixo"). Sem dependência do
-// navegador: recebe poses da cabeça no referencial da âncora e cantos vistos pela câmera.
+// One-time calibration in headset space (interfaces v5, "Fixed board"). No browser
+// dependency: receives head poses in the anchor frame and corners seen by the camera.
 //
-// Ajusta juntos o tabuleiro (posição, giro e lado), a câmera em relação à cabeça (posição e
-// giro), a lente (distância focal) e o atraso do vídeo, por mínimos quadrados com valores
-// iniciais e folgas. Os valores iniciais vêm de um levantamento de terceiros no Quest 3S
-// (não medidos neste óculos); o ajuste os corrige.
+// Fits together the board (position, rotation and side), the camera relative to the head (position and
+// rotation), the lens (focal length) and the video delay, by least squares with initial
+// values and tolerances. The initial values come from a third-party survey on the Quest 3S
+// (not measured on this headset); the fit corrects them.
 
 export const CAMERA_PRIOR = {
-  focal: 0.672,                  // distância focal / largura da imagem (≈73° na horizontal)
-  tx: 0, ty: -0.013, tz: -0.075, // lente em relação à cabeça, em metros
-  pitch: -0.105, yaw: 0, roll: 0, // radianos; negativo = câmera voltada para baixo
-  latency: 0.1,                  // segundos
+  focal: 0.672,                  // focal length / image width (≈73° horizontally)
+  tx: 0, ty: -0.013, tz: -0.075, // lens relative to the head, in meters
+  pitch: -0.105, yaw: 0, roll: 0, // radians; negative = camera tilted down
+  latency: 0.1,                  // seconds
 };
 const CAMERA_SIGMA = { focal: 0.04, tx: 0.04, ty: 0.02, tz: 0.03, pitch: 0.08, yaw: 0.05, roll: 0.03, latency: 0.06 };
-// Quanto o tabuleiro ajustado pode se afastar dos cantos tocados.
+// How far the fitted board may move from the tapped corners.
 const BOARD_SIGMA = { x: 0.015, y: 0.015, z: 0.015, angle: 0.04, size: 0.012 };
 const PIXEL_SIGMA = 4;
 const MAX_STILL = 40, MAX_MOVING = 40;
@@ -22,7 +22,7 @@ export const STILL_SPEED = 0.09; // rad/s (≈5°/s)
 const CAMERA_KEYS = Object.keys(CAMERA_PRIOR);
 const BOARD_KEYS = Object.keys(BOARD_SIGMA);
 
-// Quaternions como [x, y, z, w].
+// Quaternions as [x, y, z, w].
 export function rotate([x, y, z, w], [a, b, c]) {
   const tx = 2 * (y * c - z * b), ty = 2 * (z * a - x * c), tz = 2 * (x * b - y * a);
   return [a + w * tx + y * tz - z * ty, b + w * ty + z * tx - x * tz, c + w * tz + x * ty - y * tx];
@@ -40,11 +40,11 @@ const angleBetween = (q, r) => 2 * Math.acos(Math.min(1, Math.abs(q[0] * r[0] + 
 
 const STALE_MS = 200;
 
-/** Guarda as poses recentes da cabeça para saber onde ela estava quando o quadro foi captado. */
+/** Keeps recent head poses to know where the head was when the frame was captured. */
 export function createPoseBuffer(keepMs = 1500) {
   const list = []; // { t, p: [x,y,z], q: [x,y,z,w] }
   const at = (t) => {
-    // Sem pose daquele instante (âncora ou cabeça não rastreadas), não há o que prever.
+    // Without a pose for that instant (anchor or head not tracked), there is nothing to predict.
     if (!list.length || t > list.at(-1).t + STALE_MS || t < list[0].t - STALE_MS) return null;
     let i = list.length - 1;
     while (i > 0 && list[i - 1].t >= t) i--;
@@ -58,12 +58,12 @@ export function createPoseBuffer(keepMs = 1500) {
       while (list.length && list[0].t < t - keepMs) list.shift();
     },
     at,
-    /** Velocidade de giro (rad/s) em torno do instante t. */
+    /** Rotation speed (rad/s) around instant t. */
     speed(t) {
       const a = at(t - 40), b = at(t + 40);
       return a && b ? angleBetween(a.q, b.q) / 0.08 : 0;
     },
-    /** Trecho de poses em volta de t, para o ajuste poder variar o atraso. */
+    /** Stretch of poses around t, so the fit can vary the delay. */
     window(t, before = 420, after = 40) {
       const out = [];
       const clamp = (s) => Math.min(list.at(-1).t, Math.max(list[0].t, s));
@@ -82,10 +82,10 @@ function poseAt(window, t) {
 }
 
 /**
- * De onde a câmera vê o tabuleiro (graus) e para onde a altura vai na imagem (pixels).
- * `azimuth`: 0 = do lado das brancas, positivo para o lado da coluna h. `elevation`: acima do
- * plano (90 = de cima). `up[i]`: deslocamento na imagem de um ponto uma casa acima do canto i
- * (a8, h8, h1, a1); null se algum ficar atrás da câmera.
+ * Where the camera sees the board from (degrees) and where height goes in the image (pixels).
+ * `azimuth`: 0 = from white's side, positive toward the h-file side. `elevation`: above the
+ * plane (90 = from the top). `up[i]`: image offset of a point one square above corner i
+ * (a8, h8, h1, a1); null if any is behind the camera.
  */
 export function boardView(board, pose, camera, width, height) {
   const lens = rotate(pose.q, [camera.tx, camera.ty, camera.tz]);
@@ -104,27 +104,27 @@ export function boardView(board, pose, camera, width, height) {
   };
 }
 
-/** Cantos a8, h8, h1, a1 no referencial da âncora (y para cima, a8→h8 em +x sem giro). */
+/** Corners a8, h8, h1, a1 in the anchor frame (y up, a8→h8 along +x with no rotation). */
 export function boardCorners3D({ x, y, z, angle, size }) {
   const h = size / 2, c = Math.cos(angle), s = Math.sin(angle);
   return [[-h, -h], [h, -h], [h, h], [-h, h]].map(([u, v]) => [x + u * c + v * s, y, z - u * s + v * c]);
 }
 
 /**
- * Ponto do tabuleiro em unidades de casa: `file` 0 na borda da coluna a e 8 na da h; `rank` 0
- * na borda das brancas e 8 na das pretas. `corners` é o que boardCorners3D devolve.
+ * Board point in square units: `file` 0 at the a-file edge and 8 at the h-file one; `rank` 0
+ * at white's edge and 8 at black's. `corners` is what boardCorners3D returns.
  */
 export function squarePoint([a8, h8, h1, a1], file, rank) {
   const u = file / 8, v = rank / 8;
   return a1.map((value, i) => (value * (1 - u) + h1[i] * u) * (1 - v) + (a8[i] * (1 - u) + h8[i] * u) * v);
 }
 
-/** Ponto do mundo -> pixel da câmera; null se estiver atrás dela. */
+/** World point -> camera pixel; null if it is behind the camera. */
 export function project(point, pose, camera, width, height) {
   const rel = [point[0] - pose.p[0], point[1] - pose.p[1], point[2] - pose.p[2]];
   const head = rotate(conjugate(pose.q), rel);
   let [x, y, z] = [head[0] - camera.tx, head[1] - camera.ty, head[2] - camera.tz];
-  // desfaz yaw, pitch e roll da câmera
+  // undoes the camera's yaw, pitch and roll
   let c = Math.cos(camera.yaw), s = Math.sin(camera.yaw);
   [x, z] = [c * x - s * z, s * x + c * z];
   c = Math.cos(camera.pitch); s = Math.sin(camera.pitch);
@@ -137,7 +137,7 @@ export function project(point, pose, camera, width, height) {
 }
 
 /**
- * A partir dos 4 toques (a1, h1, h8, a8) devolve o tabuleiro, ou o motivo de recusar.
+ * From the 4 taps (a1, h1, h8, a8) returns the board, or the reason for refusing.
  */
 export function boardFromTouches([a1, h1, h8, a8]) {
   const points = [a8, h8, h1, a1];
@@ -150,13 +150,13 @@ export function boardFromTouches([a1, h1, h8, a8]) {
   if (spread > 0.03) return { reason: `Os toques ficaram em alturas diferentes (${Math.round(spread * 100)} cm). Encoste a bolinha no tabuleiro em cada canto.` };
   const center = [0, 1, 2].map((n) => points.reduce((sum, p) => sum + p[n], 0) / 4);
   const right = [0, 1, 2].map((n) => (h8[n] - a8[n] + h1[n] - a1[n]) / 2);
-  const back = [0, 1, 2].map((n) => (a1[n] - a8[n] + h1[n] - h8[n]) / 2); // de 8 para 1
-  // Visto de cima, a8→h8→h1 gira no sentido horário; ao contrário, a ordem foi trocada.
+  const back = [0, 1, 2].map((n) => (a1[n] - a8[n] + h1[n] - h8[n]) / 2); // from 8 to 1
+  // Seen from above, a8→h8→h1 goes clockwise; otherwise the order was swapped.
   if (right[2] * back[0] - right[0] * back[2] > 0) return { reason: 'Cantos fora de ordem: a1, h1, h8, a8.' };
   return { board: { x: center[0], y: center[1], z: center[2], angle: Math.atan2(-right[2], right[0]), size } };
 }
 
-// Resolve A·d = b (A simétrica positiva) por eliminação de Gauss.
+// Solves A·d = b (A symmetric positive) by Gaussian elimination.
 function solve(a, b) {
   const n = b.length;
   for (let i = 0; i < n; i++) {
@@ -186,7 +186,7 @@ export function createCalibration({ board, camera, width, height }) {
     return out.every(Boolean) ? out : null;
   }
 
-  // Resíduos: pixels de todas as amostras e o quanto cada parâmetro se afastou do valor inicial.
+  // Residuals: pixels of all samples and how far each parameter moved from its initial value.
   function residuals(params, samples) {
     const c = Object.fromEntries(CAMERA_KEYS.map((k, i) => [k, params[i]]));
     const b = Object.fromEntries(BOARD_KEYS.map((k, i) => [k, params[CAMERA_KEYS.length + i]]));
@@ -196,7 +196,7 @@ export function createCalibration({ board, camera, width, height }) {
       for (let i = 0; i < 4; i++) {
         for (let n = 0; n < 2; n++) {
           const r = found ? (found[i][n] - sample.corners[i][n]) / PIXEL_SIGMA : 30;
-          // Perda de Huber: uma detecção errada não arrasta o ajuste.
+          // Huber loss: one wrong detection does not drag the fit.
           out.push(Math.abs(r) <= 3 ? r : Math.sign(r) * Math.sqrt(6 * Math.abs(r) - 9));
         }
       }
@@ -243,7 +243,7 @@ export function createCalibration({ board, camera, width, height }) {
     return true;
   }
 
-  // Erro médio dos 4 cantos de uma amostra, em fração de casa.
+  // Mean error of a sample's 4 corners, as a fraction of a square.
   function error(sample) {
     const found = corners(poseAt(sample.window, sample.t - state.camera.latency * 1000), state.board, state.camera, sample.width, sample.height);
     if (!found) return null;
@@ -258,19 +258,19 @@ export function createCalibration({ board, camera, width, height }) {
     get samples() { return still.length + moving.length; },
     get fitted() { return fitted; },
     get pending() { return dirty; },
-    /** Erro mediano do ajuste, em casas; null antes do primeiro. */
+    /** Median error of the fit, in squares; null before the first one. */
     get rms() { return rms; },
-    /** Calibração boa o bastante para usar só a previsão quando as linhas não são achadas. */
+    /** Calibration good enough to use the prediction alone when the lines are not found. */
     get trusted() { return rms !== null && fitted >= 12 && rms < 0.25; },
 
-    /** sample: { t (ms), window (poses), corners (a8,h8,h1,a1 em pixels), width, height, speed } */
+    /** sample: { t (ms), window (poses), corners (a8,h8,h1,a1 in pixels), width, height, speed } */
     add(sample) {
       const list = sample.speed < STILL_SPEED ? still : moving;
       const pose = poseAt(sample.window, sample.t - state.camera.latency * 1000);
       const near = list.findIndex((s) => Math.hypot(...s.pose.p.map((v, i) => v - pose.p[i])) < 0.03 && angleBetween(s.pose.q, pose.q) < 0.05);
       const entry = { ...sample, pose };
       if (near >= 0) {
-        // Mesmo ponto de vista: só troca de vez em quando, para não refazer o ajuste à toa.
+        // Same point of view: only replace it now and then, so as not to refit for nothing.
         if (sample.t - list[near].t < 3000) return false;
         list[near] = entry;
       } else list.push(entry);

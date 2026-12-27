@@ -1,7 +1,8 @@
-# Módulo Xadrez
+# Chess module
 
-Implementa a parte "Xadrez" das interfaces v4: entram `BoardReading` e `UserCommand`; saem `Position`,
-`MoveHint`, `ClearHint` e um painel 1280×960 com diagrama e seta.
+Implements the "Chess" part of interfaces v4: takes `BoardReading` and `UserCommand`; produces
+`Position`, `MoveHint`, `ClearHint` and a 1280×960 panel with a diagram and arrow. The panel text is in
+Portuguese.
 
 ```js
 import { createChess, PANEL_WIDTH, PANEL_HEIGHT } from './src/chess/index.js';
@@ -9,46 +10,51 @@ import { createChess, PANEL_WIDTH, PANEL_HEIGHT } from './src/chess/index.js';
 const canvas = document.createElement('canvas');
 const chess = createChess({
   canvas,
-  onDraw: () => { texture.needsUpdate = true; },          // textura no AR
+  onDraw: () => { texture.needsUpdate = true; },          // texture in AR
   onMessage: (m) => { /* position, clearHint, moveHint */ },
 });
-chess.handle(boardReadingOuComando);
-chess.select(uv.x * PANEL_WIDTH, (1 - uv.y) * PANEL_HEIGHT); // raio do controle no painel
+chess.handle(boardReadingOrCommand);
+chess.select(uv.x * PANEL_WIDTH, (1 - uv.y) * PANEL_HEIGHT); // controller ray on the panel
 ```
 
-## Modo partida (padrão)
+## Game mode (default)
 
-Começa na posição inicial (ou no `fen` de `startGame`) e deduz cada lance só por casa vazia, branca ou preta.
+Starts from the initial position (or from the `fen` of `startGame`) and deduces each move only from
+empty, white or black squares.
 
-- O lance só entra quando um único lance legal explica a leitura; enquanto isso a dica é apagada.
-- O último lance pode ser ajustado nas peças (torre antes do rei, peça movida de novo, lance desfeito).
-- Parado sem explicação por 2,5 s: o painel oferece lances possíveis, ou dois lances seguidos se foi isso.
-  Também dá para tocar a peça e o destino, voltar o lance ou dizer "Está certo" (erro de leitura).
-- Promoção assume dama e oferece a troca. Peça que falta no conjunto: toque a casa e escolha "Vazia".
+- The move only goes in when a single legal move explains the reading; meanwhile the hint is erased.
+- The last move can be adjusted on the pieces (rook before king, piece moved again, move undone).
+- Stuck without an explanation for 2.5 s: the panel offers possible moves, or two moves in a row if
+  that was it. You can also tap the piece and the destination, take back the move or say "Está certo"
+  (it is right: a reading error).
+- Promotion assumes a queen and offers to change it. A piece missing from the set: tap the square and
+  choose "Vazia" (empty).
 
-## Histórico e retomada
+## History and resume
 
-A cada mudança a partida é salva no `localStorage` (`xadrez-quest:partida`): posição de partida,
-lances, vez, correções e orientação do diagrama. Ao recarregar, `createChess` a retoma sozinho; o
-comando `resumeGame` faz o mesmo. A posição retomada vale de saída, para o Modelo calibrar, e a
-primeira leitura mostra as casas que não batem. "Nova partida" pede um segundo toque.
+On every change the game is saved in `localStorage` (`xadrez-quest:partida`): starting position, moves,
+turn, corrections and diagram orientation. On reload, `createChess` resumes it by itself; the
+`resumeGame` command does the same. The resumed position is sent right away, for the Model to
+calibrate, and the first reading shows the squares that do not match. "Nova partida" (new game) asks
+for a second tap.
 
-Casa lida com `pColor: 0` (coberta) mantém o último valor confirmado.
+A square read with `pColor: 0` (covered) keeps the last confirmed value.
 
-## Modo livre (`mode: 'free'`, para depois)
+## Free mode (`mode: 'free'`, for later)
 
-- A vez começa desconhecida e sem ela não há dica. Depois de um lance legal ela passa sozinha.
-  Durante um lance em etapas (peça na mão, capturada já retirada) ela some e volta quando o lance fecha.
-  Enquanto desconhecida, `Position.turn` é `null` e o FEN traz `w` só para ser um FEN válido.
-- Voltar a uma posição anterior (lance desfeito) devolve a vez que ela tinha.
-- Se o Stockfish parar ou não responder, o worker é trocado no pedido seguinte.
-- Roque e en passant começam em `-` e chegam por comando; depois o módulo os mantém.
-- A correção manual cai quando a leitura confirmada da casa muda. Cai também quando a peça corrigida,
-  que o modelo lia como vazio, aparece em outra casa.
-- Arquivos que o cache offline precisa incluir: todos os `.js` desta pasta, `vendor/chess.js/chess.js`
-  e `vendor/stockfish/stockfish-19-lite-single.{js,wasm}`.
+- The turn starts unknown and without it there is no hint. After a legal move it passes by itself.
+  During a move in stages (piece in hand, captured piece already removed) it disappears and returns
+  when the move is complete. While unknown, `Position.turn` is `null` and the FEN carries `w` only to be
+  a valid FEN.
+- Returning to an earlier position (move undone) restores the turn it had.
+- If Stockfish stops or does not answer, the worker is replaced on the next request.
+- Castling and en passant start as `-` and arrive by command; after that the module maintains them.
+- A manual correction is dropped when the confirmed reading of the square changes. It is also dropped
+  when the corrected piece, which the model read as empty, shows up on another square.
+- Files the offline cache must include: every `.js` in this folder, `vendor/chess.js/chess.js` and
+  `vendor/stockfish/stockfish-19-lite-single.{js,wasm}`.
 
-Testes: `node --test src/chess/test/*.test.js`. Demonstração: sirva a raiz do repositório
-(`python3 -m http.server`) e abra `/src/chess/demo.html`.
+Tests: `node --test src/chess/test/*.test.js`. Demo: serve the repository root
+(`python3 -m http.server`) and open `/src/chess/demo.html`.
 
-Licenças: chess.js 1.4.0 (BSD-2-Clause), Stockfish.js 19.0.2 (GPL-3.0).
+Licenses: chess.js 1.4.0 (BSD-2-Clause), Stockfish.js 19.0.2 (GPL-3.0).

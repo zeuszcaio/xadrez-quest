@@ -1,4 +1,4 @@
-"""Mede casas erradas por posição com o ONNX exportado. Uso: python ml/evaluate.py"""
+"""Measures wrong squares per position with the exported ONNX. Usage: python ml/evaluate.py"""
 import argparse
 import json
 

@@ -8,7 +8,7 @@ import { START_FEN, fromPlacement, squareIndex, squareName, toPlacement } from '
 import { squareXY } from '../panel.js';
 import { colorReading } from '../mock.js';
 
-// Gerador com semente, para o ruído ser sempre o mesmo.
+// Seeded generator, so the noise is always the same.
 function random(seed) {
   return () => {
     seed = (seed * 1103515245 + 12345) % 2147483648;
@@ -35,8 +35,8 @@ function setup(fen, { noise = 0, seed = 1, stuck = {} } = {}) {
   return { game, see };
 }
 
-// Os estados intermediários de um lance feito à mão: capturada sai, peça sobe, peça pousa,
-// e no roque a torre vai por último.
+// The intermediate states of a move made by hand: captured piece leaves, piece lifts, piece lands,
+// and in castling the rook goes last.
 function stages(move) {
   const board = fromPlacement(move.before);
   const after = fromPlacement(move.after);
@@ -64,7 +64,7 @@ function play(fen, sans, options) {
   return { game, see, chess };
 }
 
-// Ópera de Morphy (1858): capturas, roque grande e mate.
+// Morphy's Opera Game (1858): captures, queenside castling and mate.
 const OPERA = ('e4 e5 Nf3 d6 d4 Bg4 dxe5 Bxf3 Qxf3 dxe5 Bc4 Nf6 Qb3 Qe7 Nc3 c6 Bg5 b5 Nxb5 cxb5 ' +
   'Bxb5+ Nbd7 O-O-O Rd8 Rxd7 Rxd7 Rd1 Qe6 Bxd7+ Nxd7 Qb8+ Nxb8 Rd8#').split(' ');
 
@@ -116,7 +116,7 @@ test('lance desfeito no tabuleiro e pelo comando', () => {
   assert.deepEqual(see(START_FEN).history, []);
   see(e4);
   game.undoMove();
-  // As peças ainda mostram e4: não redetecta.
+  // The pieces still show e4: do not detect again.
   const waiting = see(e4, 40);
   assert.deepEqual(waiting.history, []);
   assert.match(waiting.reason, /Volte as peças: e4, e2/);
@@ -195,7 +195,7 @@ test('pelas mensagens e pelo painel: dica, lance detectado, toque e voltar', asy
   await see('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR');
   assert.equal(sent[0].type, 'clearHint');
   assert.deepEqual(chess.position.history, ['e4']);
-  // Vez do adversário: não calcula.
+  // Opponent's turn: do not calculate.
   assert.equal(chess.hint, null);
   assert.equal(sent[0].reason, 'opponent');
   assert.equal(asked.length, 1);

@@ -1,13 +1,13 @@
-// Worker do Modelo (módulo ES). Recebe `frame`, `boardCorners` e `position`, devolve
-// `boardReading` e `frameDone`. Avisa `modelReady` ao carregar, ou `modelError` se falhar.
+// Model Worker (ES module). Receives `frame`, `boardCorners` and `position`, returns
+// `boardReading` and `frameDone`. Sends `modelReady` once loaded, or `modelError` if it fails.
 //
 //   new Worker('./src/model/worker.js', { type: 'module' })
 //
-// Modo partida: lê só vazia, branca ou preta (color/pColor); piece vem null. Só há leitura
-// depois de calibrar com a `position` confirmada (alguns quadros estáveis).
-// Com `oriented: false`, compara as 4 rotações com a última posição e devolve
-// `{type:'whiteSide', frameId, whiteEdge, confidence}` quando uma se destaca.
-// Usa WASM em uma thread. O WebGPU só entra depois de medido no óculos.
+// Game mode: reads only empty, white or black (color/pColor); piece comes null. There is only a reading
+// after calibrating with the confirmed `position` (a few stable frames).
+// With `oriented: false`, compares the 4 rotations with the last position and returns
+// `{type:'whiteSide', frameId, whiteEdge, confidence}` when one stands out.
+// Uses WASM with one thread. WebGPU only comes in after being measured on the headset.
 import * as ort from '../../vendor/ort/ort.webgpu.min.mjs';
 import { boardTensor, TENSOR_SHAPE } from './preprocess.js';
 import { boardReading } from './reading.js';
@@ -28,11 +28,11 @@ session.then(
 
 const tensor = new Float32Array(TENSOR_SHAPE.reduce((a, b) => a * b));
 let canvas = null;
-// Guarda a calibração de cor no IndexedDB (o Worker não tem localStorage). Se o navegador
-// não deixar, a leitura segue sem guardar.
+// Stores the color calibration in IndexedDB (the Worker has no localStorage). If the browser
+// does not allow it, reading goes on without storing.
 const DB = 'xq-model';
 const STORE = 'color';
-const VERSION = 1; // mude se o formato da calibração mudar
+const VERSION = 1; // change if the calibration format changes
 
 function open() {
   return new Promise((resolve, reject) => {
@@ -55,7 +55,7 @@ async function run(mode, action) {
 const loadCalibration = () => run('readonly', (s) => s.get('last')).then((v) => v ?? null, () => null);
 const saveCalibration = (calibration) => run('readwrite', (s) => s.put(calibration, 'last')).catch(() => {});
 
-// A calibração de cor fica guardada no óculos: retomar a partida não pede outra.
+// The color calibration is stored on the headset: resuming the game does not ask for another.
 const reader = createColorReader({ save: saveCalibration });
 loadCalibration().then((saved) => reader.restore(saved));
 
@@ -78,7 +78,7 @@ async function read(frame, corners) {
   const probs = reader.read(data, width, height, corners.corners, output.probs.data, corners.occluded);
   if (!probs) return null;
   const reading = boardReading(probs, frame.frameId, frame.t);
-  // Campo extra, só para medir no óculos.
+  // Extra field, only for measuring on the headset.
   reading.ms = { preprocess: prepared - start, inference: performance.now() - prepared };
   return reading;
 }
@@ -87,7 +87,7 @@ const slot = createFrameSlot({ read, post: (message) => postMessage(message) });
 
 onmessage = ({ data }) => {
   if (data.type === 'frame' && !ready) {
-    // Carregando: devolve na hora, para a regra dos 5 s não recriar o Worker em laço.
+    // Loading: return right away, so the 5 s rule does not recreate the Worker in a loop.
     data.image.close();
     postMessage({ type: 'frameDone', from: 'model', frameId: data.frameId, dropped: true });
   } else if (data.type === 'frame') slot.frame(data);

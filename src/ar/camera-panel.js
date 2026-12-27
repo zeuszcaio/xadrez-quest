@@ -1,5 +1,5 @@
-// Painel da câmera (1280×960): imagem ao vivo, cantos do tabuleiro e botões.
-// O mesmo canvas serve a página 2D e a textura no AR.
+// Camera panel (1280×960): live image, board corners and buttons.
+// The same canvas serves the 2D page and the AR texture.
 
 export const WIDTH = 1280;
 export const HEIGHT = 960;
@@ -18,8 +18,8 @@ export function createCameraPanel({ camera, getState, getButtons, onButton, onCo
   const ctx = canvas.getContext('2d');
   let marking = null; // { image, frameId, points }
   let shown = { left: 0, top: 0, scale: 1 };
-  // Último quadro com o tabuleiro, para escolher o lado sem estar olhando para ele. Uma cópia
-  // só passa a valer 1 s depois, se o tabuleiro ainda estiver lá: os cantos chegam atrasados.
+  // Last frame with the board, to choose the side without looking at it. A copy
+  // only becomes valid 1 s later, if the board is still there: corners arrive late.
   let kept = document.createElement('canvas');
   let next = document.createElement('canvas');
   let copiedAt = 0;
@@ -70,7 +70,7 @@ export function createCameraPanel({ camera, getState, getButtons, onButton, onCo
         const names = marking ? ['a1', 'h1', 'h8', 'a8'] : oriented ? ['a8', 'h8', 'h1', 'a1'] : [];
         if (!marking && at.length === 4) {
           if (oriented) {
-            // O lado das brancas vai de h1 (cantos[2]) a a1 (cantos[3]).
+            // White's side goes from h1 (corners[2]) to a1 (corners[3]).
             edge(at[2], at[3], '#ffffff', 12);
             const [x, y] = [(at[2][0] + at[3][0]) / 2, (at[2][1] + at[3][1]) / 2];
             ctx.font = 'bold 30px system-ui, sans-serif';
@@ -85,7 +85,7 @@ export function createCameraPanel({ camera, getState, getButtons, onButton, onCo
             ctx.textBaseline = 'alphabetic';
             ctx.font = 'bold 24px system-ui, sans-serif';
           } else {
-            // Sem saber o lado, as quatro bordas ficam em destaque: é nelas que se toca.
+            // Without knowing the side, all four edges are highlighted: they are what you tap.
             at.forEach((point, i) => edge(point, at[(i + 1) % 4], '#ff3b81', 16));
           }
         }
@@ -124,7 +124,7 @@ export function createCameraPanel({ camera, getState, getButtons, onButton, onCo
     draw,
     get marking() { return marking !== null; },
 
-    /** Congela o quadro atual para marcar os 4 cantos. */
+    /** Freezes the current frame to mark the 4 corners. */
     async startMarking(frameId) {
       if (marking) { marking = null; return; }
       if (!camera.source) return;
@@ -151,7 +151,7 @@ export function createCameraPanel({ camera, getState, getButtons, onButton, onCo
       }
       const { quad, oriented } = getState();
       if (!quad || oriented) return false;
-      // Lado k vai de quad[k] a quad[k+1]: escolhe o de ponto médio mais próximo.
+      // Side k goes from quad[k] to quad[k+1]: pick the one with the nearest midpoint.
       const distance = (k) => Math.hypot(px - (quad[k][0] + quad[(k + 1) % 4][0]) / 2, py - (quad[k][1] + quad[(k + 1) % 4][1]) / 2);
       onWhiteSide([0, 1, 2, 3].reduce((best, k) => (distance(k) < distance(best) ? k : best), 0));
       return true;

@@ -22,7 +22,7 @@ test('guarda o botão e os últimos problemas, com contorno no recorte e as 64 c
     diagnostic.corners({ frameId, corners, source: 'lines', stable: true, oriented: true, view: { up } });
     diagnostic.reading({ frameId, squares }, image());
   }
-  assert.equal(closed, 1); // só o quadro da última leitura fica
+  assert.equal(closed, 1); // only the frame of the last reading is kept
   for (let i = 0; i < 7; i++) diagnostic.problem(`p${i}`);
   assert.equal(diagnostic.save(), true);
   const file = JSON.parse(diagnostic.file({ report: 'r' }));

@@ -1,12 +1,12 @@
-// Onde vai o tempo entre o lance e a confirmação, para o relatório copiável. Sem dependência
-// do navegador: recebe os instantes dos quadros, as leituras e as posições confirmadas.
-const KEEP = 200;   // medidas guardadas de cada tipo
-const RECENT = 60;  // leituras guardadas para achar quando o lance apareceu
+// Where the time goes between the move and the confirmation, for the copyable report. No browser
+// dependency: receives frame instants, readings and confirmed positions.
+const KEEP = 200;   // measurements kept of each type
+const RECENT = 60;  // readings kept to find when the move appeared
 
 const median = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)];
 const worst = (list) => Math.max(...list);
 
-// FEN -> 64 cores a partir de a8: null, 'w' ou 'b'.
+// FEN -> 64 colors starting at a8: null, 'w' or 'b'.
 const colors = (fen) => [...fen.split(' ')[0].replaceAll('/', '')].flatMap((ch) => (
   /\d/.test(ch) ? Array(Number(ch)).fill(null) : [ch === ch.toUpperCase() ? 'w' : 'b']));
 
@@ -14,24 +14,24 @@ export function createTiming() {
   const values = { visao: [], leitura: [], modelo: [], intervalo: [], confirmacao: [], leituras: [], motor: [], profundidade: [] };
   let readings = []; // { t, squares }
   let last = null;   // { fen, plies }
-  let asked = null;  // { positionId, t } à espera do motor
+  let asked = null;  // { positionId, t } waiting for the engine
   const add = (name, v) => { values[name].push(v); if (values[name].length > KEEP) values[name].shift(); };
 
   return {
-    /** BoardCorners recebido em `now`; `t` é o instante do quadro. */
+    /** BoardCorners received at `now`; `t` is the frame's instant. */
     corners(message, now) { add('visao', now - message.t); },
 
     reading(message, now) {
       const previous = readings.at(-1);
       add('leitura', now - message.t);
       if (message.ms) add('modelo', message.ms.preprocess + message.ms.inference);
-      // Intervalos longos são tabuleiro fora da vista, não o ritmo da leitura.
+      // Long gaps are the board out of view, not the reading pace.
       if (previous && message.t - previous.t < 2000) add('intervalo', message.t - previous.t);
       readings.push({ t: message.t, squares: message.squares });
       if (readings.length > RECENT) readings.shift();
     },
 
-    /** MoveHint: tempo desde a posição confirmada que o pediu. */
+    /** MoveHint: time since the confirmed position that asked for it. */
     hint(message, now) {
       if (asked?.positionId !== message.positionId) return;
       add('motor', now - asked.t);
@@ -39,7 +39,7 @@ export function createTiming() {
       asked = null;
     },
 
-    /** Position do modo partida. Mede quando entra lance novo visto pela câmera. */
+    /** Position in game mode. Measures when a new move seen by the camera goes in. */
     position(message, now) {
       if (message.status !== 'confirmed') return;
       if (asked?.positionId !== message.positionId) asked = { positionId: message.positionId, t: now };
@@ -49,7 +49,7 @@ export function createTiming() {
       if (!before || next.plies <= before.plies) return;
       const old = colors(before.fen), now64 = colors(next.fen);
       const changed = now64.map((c, i) => i).filter((i) => now64[i] !== old[i]);
-      // Anda para trás enquanto as leituras já mostravam o lance (casa coberta não desmente).
+      // Walks backwards while the readings already showed the move (a covered square does not deny it).
       let first = null, count = 0;
       for (let k = readings.length - 1; k >= 0; k--) {
         const { squares, t } = readings[k];
@@ -57,12 +57,12 @@ export function createTiming() {
         first = t;
         count++;
       }
-      if (first === null) return; // informado à mão: não há o que medir
+      if (first === null) return; // entered by hand: nothing to measure
       add('confirmacao', now - first);
       add('leituras', count);
     },
 
-    /** `cameraMs` é o atraso do vídeo estimado na calibração, se houver. */
+    /** `cameraMs` is the video delay estimated in calibration, if any. */
     report(cameraMs = null) {
       const line = (name, list, unit = 'ms') => (list.length
         ? `${name}: mediana ${Math.round(median(list))} ${unit}, pior ${Math.round(worst(list))} ${unit} (${list.length})`

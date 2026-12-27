@@ -1,12 +1,12 @@
-// Lado da página: registra o service worker e acompanha o download e as atualizações.
+// Page side: registers the service worker and tracks the download and updates.
 
 /**
  * @param {object} [opcoes]
  * @param {string} [opcoes.swUrl]
  * @param {(p: {feitos:number,total:number,bytesFeitos:number,bytesTotal:number}) => void} [opcoes.aoProgresso]
  * @param {(mensagem: string) => void} [opcoes.aoErro]
- * @param {(aplicar: () => void) => void} [opcoes.aoAtualizacao]  há versão nova pronta;
- *   chame aplicar() fora do AR, porque a página recarrega.
+ * @param {(aplicar: () => void) => void} [opcoes.aoAtualizacao]  a new version is ready;
+ *   call aplicar() outside AR, because the page reloads.
  */
 export async function iniciarOffline({ swUrl = './sw.js', aoProgresso, aoErro, aoAtualizacao } = {}) {
   if (!('serviceWorker' in navigator)) throw new Error('Este navegador não guarda a página para uso sem internet.');
@@ -17,7 +17,7 @@ export async function iniciarOffline({ swUrl = './sw.js', aoProgresso, aoErro, a
   });
   sw.startMessages?.();
 
-  // updateViaCache 'none': a lista de arquivos importada pelo sw.js nunca vem do cache HTTP.
+  // updateViaCache 'none': the file list imported by sw.js never comes from the HTTP cache.
   const registration = await sw.register(swUrl, { updateViaCache: 'none' });
 
   let offered = null;
@@ -35,12 +35,12 @@ export async function iniciarOffline({ swUrl = './sw.js', aoProgresso, aoErro, a
   registration.addEventListener('updatefound', () => watch(registration.installing));
   offer();
 
-  // Pede ao navegador para não apagar o cache quando faltar espaço.
+  // Asks the browser not to delete the cache when space runs low.
   await navigator.storage?.persist?.();
   return registration;
 }
 
-/** Quantos arquivos da versão ativa estão guardados; null se ainda não há versão ativa. */
+/** How many files of the active version are stored; null if there is no active version yet. */
 export async function estadoOffline() {
   const registration = await navigator.serviceWorker?.getRegistration();
   const worker = registration?.active;

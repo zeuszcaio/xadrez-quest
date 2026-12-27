@@ -1,6 +1,6 @@
-// Geometria dos recortes. Espelho de ml/geometry.py: mudou aqui, mude lá.
-// Tabuleiro: u em [0,8] de a para h, v em [0,8] da fileira 8 para a 1, altura em casas.
-// Cantos da imagem na ordem a8, h8, h1, a1.
+// Geometry of the crops. Mirror of ml/geometry.py: changed here, change there.
+// Board: u in [0,8] from a to h, v in [0,8] from rank 8 to 1, height in squares.
+// Image corners in the order a8, h8, h1, a1.
 
 export const CROP_W = 64;
 export const CROP_H = 96;
@@ -8,7 +8,7 @@ export const PIECE_HEIGHT = 1.9;
 export const FOOTPRINT_INSET = 0.08;
 const BOARD_CORNERS = [[0, 0], [8, 0], [8, 8], [0, 8]];
 
-// Sistema linear n x n por eliminação de Gauss com pivotamento parcial.
+// n x n linear system by Gaussian elimination with partial pivoting.
 function solve(a, b) {
   const n = b.length;
   const m = a.map((row, i) => [...row, b[i]]);
@@ -43,7 +43,7 @@ export function homography(corners) {
   return [h.slice(0, 3), h.slice(3, 6), h.slice(6, 9)];
 }
 
-// Matriz 3x4 (u, v, altura, 1) -> pixels, supondo o ponto principal no centro.
+// 3x4 matrix (u, v, height, 1) -> pixels, assuming the principal point at the center.
 export function projection(corners, width, height) {
   const H = homography(corners);
   const cx = width / 2;
@@ -61,7 +61,7 @@ export function projection(corners, width, height) {
   const den = a1 * a1 + a2 * a2;
   const x = den > 0 ? -(a1 * b1 + a2 * b2) / den : 0;
   let f = x > 0 ? 1 / Math.sqrt(x) : 0;
-  if (!(f >= 0.4 * width && f <= 2 * width)) f = 0.8 * width; // olhar quase reto não define f
+  if (!(f >= 0.4 * width && f <= 2 * width)) f = 0.8 * width; // looking almost straight does not define f
 
   const unK = (g) => [g[0] / f, g[1] / f, g[2]];
   let [r1, r2, t] = [unK(g1), unK(g2), unK(g3)];
@@ -74,7 +74,7 @@ export function projection(corners, width, height) {
     r1[0] * r2[1] - r1[1] * r2[0],
   ];
   const len = Math.hypot(...n);
-  const sign = n[0] * t[0] + n[1] * t[1] + n[2] * t[2] > 0 ? -1 : 1; // aponta para a câmera
+  const sign = n[0] * t[0] + n[1] * t[1] + n[2] * t[2] > 0 ? -1 : 1; // points to the camera
   n = n.map((c) => (sign * c) / len);
   const col = [scale * f * n[0], scale * f * n[1], scale * n[2]];
   const P = [0, 1, 2].map((i) => [g1[i], g2[i], col[i], g3[i]].map((c) => c / scale));
@@ -93,7 +93,7 @@ export function project(P, u, v, h = 0) {
   ];
 }
 
-// Retângulo do recorte na imagem e polígono da base da casa em coordenadas do recorte.
+// Crop rectangle in the image and base polygon of the square in crop coordinates.
 export function squareCrop(P, index) {
   const col = index % 8;
   const row = Math.floor(index / 8);

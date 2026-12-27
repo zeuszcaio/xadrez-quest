@@ -1,6 +1,6 @@
-// Sessão immersive-ar com dois painéis: câmera à esquerda, xadrez à direita.
-// Gatilho ou pinça escolhem o que está sob o raio. A barra de baixo (ou o grip) arrasta o
-// painel; o grip apontado para o vazio devolve os dois ao lugar padrão.
+// immersive-ar session with two panels: camera on the left, chess on the right.
+// Trigger or pinch chooses what is under the ray. The bottom bar (or the grip) drags the
+// panel; the grip pointed at nothing returns both to the default place.
 import * as THREE from '../../vendor/three.module.js';
 import { createBoardAR } from './board-ar.js';
 import { createPanels } from './panels.js';
@@ -52,7 +52,7 @@ export async function startXR({ panels, tracking, getHint, onFrame, onEnd }) {
     return controller;
   });
 
-  // Na mão, a polpa da ponta do indicador; no controle, a ponta de onde sai o raio.
+  // On the hand, the pad of the index fingertip; on the controller, the tip the ray comes from.
   function tipOf(controller) {
     const joint = controller.userData.hand?.joints['index-finger-tip'];
     controller.updateMatrixWorld();
@@ -74,7 +74,7 @@ export async function startXR({ panels, tracking, getHint, onFrame, onEnd }) {
   let settled = false;
   renderer.setAnimationLoop((time, frame) => {
     const head = renderer.xr.getCamera();
-    // A primeira pose pode vir zerada; reposiciona depois de um segundo.
+    // The first pose may come zeroed; reposition after one second.
     if (!settled && performance.now() - started > 1000) { settled = true; needsPlacement = true; }
     if (needsPlacement && board.place(head, { reset })) needsPlacement = reset = false;
     if (frame) real.update(time, frame, renderer.xr.getReferenceSpace());
@@ -95,7 +95,7 @@ export async function startXR({ panels, tracking, getHint, onFrame, onEnd }) {
     board.dispose();
     real.save();
     renderer.dispose();
-    onEnd(); // mostra o relatório, que sai da calibração ainda ligada
+    onEnd(); // shows the report, which comes from the calibration while still on
     tracking.stop();
   });
   return { end: () => session.end(), board: real };

@@ -1,9 +1,9 @@
-// Mede a velocidade de inferência no ONNX Runtime Web. Os modelos YOLOX (COCO) só
-// servem para medir tempo: eles não reconhecem peças de xadrez.
+// Measures inference speed in ONNX Runtime Web. The YOLOX (COCO) models only
+// serve to measure time: they do not recognize chess pieces.
 import * as ort from './vendor/ort/ort.webgpu.min.mjs';
 
 ort.env.wasm.wasmPaths = new URL('./vendor/ort/', import.meta.url).href;
-ort.env.wasm.numThreads = 1; // o GitHub Pages não envia os cabeçalhos para várias threads
+ort.env.wasm.numThreads = 1; // GitHub Pages does not send the headers for multiple threads
 
 const MODELS = ['yolox_nano', 'yolox_tiny'];
 const SIZE = 416;
@@ -28,7 +28,7 @@ async function measure(model, backend, input) {
   const loadMs = performance.now() - loadStart;
   try {
     const feeds = { [session.inputNames[0]]: input };
-    await session.run(feeds); // aquecimento
+    await session.run(feeds); // warm-up
     const times = [];
     const begin = performance.now();
     while (times.length < 20 && (times.length < 3 || performance.now() - begin < 6000)) {

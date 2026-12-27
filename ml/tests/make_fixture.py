@@ -1,4 +1,4 @@
-"""Gera o caso de paridade Python x JavaScript. Uso: python ml/tests/make_fixture.py"""
+"""Generates the Python x JavaScript parity case. Usage: python ml/tests/make_fixture.py"""
 import json
 import sys
 from pathlib import Path

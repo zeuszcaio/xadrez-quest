@@ -1,13 +1,13 @@
-// Painéis no AR: abrem na altura da mesa, dos lados de onde a pessoa olha, podem ser arrastados
-// pela barra de baixo (ou agarrados com o grip) e voltam ao mesmo lugar na próxima vez.
+// Panels in AR: they open at table height, on the sides of where the person looks, can be dragged
+// by the bottom bar (or grabbed with the grip) and return to the same place next time.
 import * as THREE from '../../vendor/three.module.js';
 
-const W = 0.48, H = 0.36; // metros, 4:3
+const W = 0.48, H = 0.36; // meters, 4:3
 const STORAGE = 'xq-paineis';
 
-// Posições no referencial de quem abre a sessão: x para a direita, z para trás, y = altura.
-// Com o chão conhecido, y é medido do chão; sem ele, a partir dos olhos.
-// Nunca acima da mesa (0,95 m) nem perto do rosto: quem joga sentado no chão tem os olhos a 1 m.
+// Positions in the frame of whoever opens the session: x to the right, z back, y = height.
+// With a known floor, y is measured from the floor; without it, from the eyes.
+// Never above the table (0.95 m) or close to the face: someone playing seated on the floor has eyes at 1 m.
 const floorDefault = (eyes) => [-0.42, 0.42].map((x) => ({ x, y: Math.max(0.3, Math.min(0.95, eyes - 0.4)), z: -0.6 }));
 const DEFAULT_EYES = [{ x: -0.42, y: -0.45, z: -0.6 }, { x: 0.42, y: -0.45, z: -0.6 }];
 
@@ -22,7 +22,7 @@ function saved(key) {
 
 export function createPanels({ scene, panels, floor }) {
   const key = `${STORAGE}-${floor ? 'chao' : 'olhos'}`;
-  let base = null; // { x, y, z, yaw } de onde a sessão começou
+  let base = null; // { x, y, z, yaw } where the session started
   const up = new THREE.Vector3(0, 1, 0);
 
   // panels: [{ canvas(), select(x, y), version() }]
@@ -58,11 +58,11 @@ export function createPanels({ scene, panels, floor }) {
   return {
     items,
 
-    /** Põe os painéis no lugar guardado. Devolve false se a pose ainda não serve. */
+    /** Puts the panels in the stored place. Returns false if the pose is not usable yet. */
     place(head, { reset = false } = {}) {
       const eyes = new THREE.Vector3().setFromMatrixPosition(head.matrixWorld);
       const forward = new THREE.Vector3(0, 0, -1).transformDirection(head.matrixWorld);
-      // Olhando quase para baixo, o topo da cabeça diz melhor para onde a pessoa está virada.
+      // Looking almost down, the top of the head tells better where the person is facing.
       if (Math.hypot(forward.x, forward.z) < 0.35) forward.set(0, 1, 0).transformDirection(head.matrixWorld);
       if (Math.hypot(forward.x, forward.z) < 0.1) return false;
       base = { x: eyes.x, y: eyes.y, z: eyes.z, yaw: Math.atan2(-forward.x, -forward.z) };
@@ -76,7 +76,7 @@ export function createPanels({ scene, panels, floor }) {
       return true;
     },
 
-    /** O que o raio atinge: { item, uv } no painel ou { item, grab: true } na barra. */
+    /** What the ray hits: { item, uv } on the panel or { item, grab: true } on the bar. */
     hit(raycaster) {
       const targets = items.filter((i) => i.mesh.visible).flatMap((i) => [i.mesh, i.handle]);
       const hit = raycaster.intersectObjects(targets, false)[0];
@@ -90,7 +90,7 @@ export function createPanels({ scene, panels, floor }) {
       item.panel.select(uv.x * canvas.width, (1 - uv.y) * canvas.height);
     },
 
-    /** Começa a arrastar `item` com o controle ou a mão. */
+    /** Starts dragging `item` with the controller or hand. */
     grab(item, controller) {
       controller.updateMatrixWorld();
       const offset = controller.worldToLocal(item.mesh.position.clone());

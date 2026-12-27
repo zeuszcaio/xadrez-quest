@@ -1,13 +1,13 @@
-// O que vale a pena ler num quadro (interfaces v5): só se descarta o que está borrado de
-// verdade ou quase todo coberto. Cabeça em movimento, sozinha, não descarta.
+// What is worth reading in a frame (interfaces v5): only what is truly blurred or almost all
+// covered is discarded. A moving head alone does not discard.
 import { applyH } from './homography.js';
 import { sample } from './image.js';
 
-const CHANGE = 22; // níveis de cinza que uma casa muda quando algo passa por cima
-const BLOB = 3;    // casas vizinhas escondidas que já são mão, não peça
-const SETTLE = 5;  // leituras até uma casa escondida solta passar a ser o normal dela
+const CHANGE = 22; // gray levels a square changes when something passes over it
+const BLOB = 3;    // hidden neighboring squares that already mean a hand, not a piece
+const SETTLE = 5;  // readings until a lone hidden square becomes its normal state
 
-/** Cinza em volta do centro (onde fica a peça) e nos quatro cantos (onde o tabuleiro aparece). */
+/** Gray around the center (where the piece is) and at the four corners (where the board shows). */
 export function readCells(gray, h) {
   const cells = [];
   for (let c = 0; c < 64; c++) {
@@ -31,27 +31,27 @@ export function readCells(gray, h) {
 }
 
 /**
- * Casas cobertas (índices 0 = a8): não se vê o fundo em pelo menos 3 cantos e, havendo
- * referência, a casa mudou. Uma peça parada ou recém-movida deixa os cantos à mostra.
+ * Covered squares (indices 0 = a8): the background is not seen in at least 3 corners and, when there
+ * is a reference, the square changed. A still or just-moved piece leaves the corners visible.
  */
 export function occludedCells({ cells }, reference, suspects = []) {
   let changed = () => true;
   if (reference) {
     const diff = cells.map((c, k) => c.center - reference[k]);
-    // claras e escuras mudam de forma diferente com a exposição: cada cor com a sua correção
+    // light and dark ones change differently with exposure: each color with its own correction
     const exposure = [true, false].map((light) => diff.filter((d, k) => cells[k].light === light).sort((a, b) => a - b)[16]);
     changed = (k) => Math.abs(diff[k] - exposure[cells[k].light ? 0 : 1]) >= CHANGE;
   }
   const hidden = cells.map((c, k) => c.seen <= 1 && changed(k));
   const around = (k) => [k - 8, k + 8, k % 8 ? k - 1 : -1, k % 8 < 7 ? k + 1 : -1].filter((n) => n >= 0 && n < 64);
-  // Uma peça alta esconde os cantos de uma ou duas casas soltas; mão e braço formam uma mancha.
-  // vizinhas na diagonal também contam: uma mão cinza esconde só as casas de uma das cores
+  // A tall piece hides the corners of one or two lone squares; hand and arm form a patch.
+  // diagonal neighbors count too: a gray hand hides only the squares of one color
   const near = (k) => cells.map((c, n) => n).filter((n) => n !== k && Math.abs((n % 8) - (k % 8)) <= 1 && Math.abs((n >> 3) - (k >> 3)) <= 1);
   const size = (start, seen) => { seen.add(start); for (const n of near(start)) if (hidden[n] && !seen.has(n)) size(n, seen); return seen.size; };
   suspects.push(...cells.map((c, k) => k).filter((k) => hidden[k]));
   const blob = hidden.map((h, k) => h && size(k, new Set()) >= BLOB);
   if (!reference) return cells.map((c, k) => k).filter((k) => blob[k]);
-  // a borda da mão cobre casas só em parte: as vizinhas que também mudaram vão junto
+  // the edge of the hand covers squares only partly: neighbors that also changed go along
   return cells.map((c, k) => k).filter((k) => blob[k] || (changed(k) && cells[k].seen <= 2
     && around(k).some((n) => blob[n])));
 }
@@ -59,8 +59,8 @@ export function occludedCells({ cells }, reference, suspects = []) {
 export const squareName = (k) => 'abcdefgh'[k % 8] + (8 - (k >> 3));
 
 /**
- * Largura, em pixels, da passagem entre uma casa clara e uma escura, na direção pior
- * (o borrão de movimento só alarga as bordas atravessadas por ele).
+ * Width, in pixels, of the transition between a light and a dark square, in the worst direction
+ * (motion blur only widens the edges it crosses).
  */
 export function blurWidth(gray, h, contrast) {
   const width = (flip) => {
@@ -78,20 +78,20 @@ export function blurWidth(gray, h, contrast) {
       steps.push(best);
     }
     steps.sort((x, y) => x - y);
-    // terço de cima: ignora as bordas escondidas por peças
+    // top third: ignores edges hidden by pieces
     return contrast / Math.max(1e-3, steps[Math.floor(steps.length * 0.65)]);
   };
   return Math.max(width(false), width(true));
 }
 
-const BLUR = 0.45;      // borda mais larga que isto (em casas) é borrão de verdade: o Modelo lê bem até meia casa
-const FADE = 0.55;      // contraste abaixo desta fração do normal: borrão forte
-const COVERED = 40;     // casas cobertas acima disto: não sobra o que ler
+const BLUR = 0.45;      // an edge wider than this (in squares) is real blur: the Model reads well up to half a square
+const FADE = 0.55;      // contrast below this fraction of normal: strong blur
+const COVERED = 40;     // squares covered above this: nothing left to read
 
-/** Avalia cada quadro alinhado: casas cobertas e se vale a pena ler. */
+/** Evaluates each aligned frame: covered squares and whether it is worth reading. */
 export function createQuality() {
   let reference = null, contrast = 0;
-  const age = new Array(64).fill(0); // leituras seguidas em que a casa parece escondida
+  const age = new Array(64).fill(0); // consecutive readings in which the square looks hidden
 
   return {
     reset() { reference = null; contrast = 0; age.fill(0); },
@@ -99,16 +99,16 @@ export function createQuality() {
       const read = readCells(gray, h);
       const suspects = [];
       const found = occludedCells(read, reference, suspects);
-      // casa fora da imagem também não dá para ler
+      // a square outside the image cannot be read either
       const occluded = read.cells.map((c, k) => k).filter((k) => read.cells[k].outside || found.includes(k));
-      // a luz muda: o contraste "normal" cede devagar
+      // the light changes: the "normal" contrast gives way slowly
       contrast = Math.max(read.contrast, contrast * 0.97);
       const sharp = read.contrast >= Math.max(15, FADE * contrast)
         && blurWidth(gray, h, read.contrast) <= BLUR * side;
       const stable = sharp && occluded.length <= COVERED;
-      // cada casa à vista renova a sua referência: uma casa presa como coberta não envelhece as outras
+      // each visible square renews its reference: a square stuck as covered does not age the others
       if (stable && (reference || !occluded.length)) {
-        // casa escondida solta só vira referência se persistir: assim a mão que chega aos poucos não é absorvida
+        // a lone hidden square only becomes a reference if it persists: so a hand arriving gradually is not absorbed
         reference = read.cells.map((c, k) => {
           age[k] = suspects.includes(k) ? age[k] + 1 : 0;
           return occluded.includes(k) || (reference && age[k] && age[k] < SETTLE) ? reference[k] : c.center;
@@ -119,14 +119,14 @@ export function createQuality() {
   };
 }
 
-const MOVED = 22;  // níveis de cinza que uma amostra muda quando algo se mexe ali
-const PART = 0.2;  // fração das amostras da casa que precisa ter mudado
-const SLACK = 0.09; // casas: folga para o erro de alinhamento
-const QUIET = 2;   // leituras calmas seguidas para dizer que a mão saiu
+const MOVED = 22;  // gray levels a sample changes when something moves there
+const PART = 0.2;  // fraction of the square's samples that must have changed
+const SLACK = 0.09; // squares: slack for alignment error
+const QUIET = 2;   // consecutive calm readings to say the hand left
 
 /**
- * 25 amostras de cinza por casa, já no plano do tabuleiro (a cabeça mexer quase não muda nada),
- * cada uma com a faixa de tons ao redor, para um alinhamento um pouco torto não contar.
+ * 25 gray samples per square, already on the board plane (head movement changes almost nothing),
+ * each with the range of tones around it, so a slightly crooked alignment does not count.
  */
 function signature(gray, h) {
   return Array.from({ length: 64 }, (_, k) => Array.from({ length: 25 }, (_, n) => {
@@ -137,7 +137,7 @@ function signature(gray, h) {
   }));
 }
 
-/** Casas que mudaram entre duas assinaturas, descontada a exposição (por cor de casa). */
+/** Squares that changed between two signatures, discounting exposure (per square color). */
 function changedCells(a, b) {
   const light = (k) => ((k % 8) + (k >> 3)) % 2 === 0;
   const means = a.map((cell, k) => cell.reduce((s, v, n) => s + v[0] - b[k][n][0], 0) / cell.length);
@@ -149,7 +149,7 @@ function changedCells(a, b) {
   });
 }
 
-/** Só as manchas de BLOB casas vizinhas ou mais: mão e braço, não uma peça sozinha. */
+/** Only patches of BLOB neighboring squares or more: hand and arm, not a lone piece. */
 function blobs(flags) {
   const out = new Set(), seen = new Set();
   for (let k = 0; k < 64; k++) {
@@ -165,8 +165,8 @@ function blobs(flags) {
 }
 
 /**
- * Por onde a mão passou. `update` devolve {state: 'none'|'over'|'left', squares}: `left` sai uma
- * vez, no primeiro momento calmo, com as casas por onde passou e as que ficaram diferentes.
+ * Where the hand passed. `update` returns {state: 'none'|'over'|'left', squares}: `left` is sent
+ * once, at the first calm moment, with the squares it passed over and those that ended up different.
  */
 export function createHandWatch() {
   let previous = null, calm = null, quiet = 0;
@@ -175,13 +175,13 @@ export function createHandWatch() {
 
   return {
     reset() { previous = calm = null; quiet = 0; touched.clear(); },
-    /** Quadro que não dá para comparar (sem tabuleiro ou borrado): mantém o estado. */
+    /** A frame that cannot be compared (no board or blurred): keeps the state. */
     hold() { return report(touched.size ? 'over' : 'none'); },
     update(gray, h, occluded) {
       const now = signature(gray, h);
       const moving = previous ? changedCells(now, previous) : new Array(64).fill(false);
       previous = now;
-      // casa fora da imagem não é mão
+      // a square outside the image is not a hand
       const inside = (k) => {
         const [x, y] = applyH(h, [(k % 8) + 0.5, (k >> 3) + 0.5]);
         return x >= 0 && y >= 0 && x <= gray.width - 1 && y <= gray.height - 1;

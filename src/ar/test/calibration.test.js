@@ -1,4 +1,4 @@
-// Óculos simulado: a câmera "verdadeira" difere do valor inicial e os toques têm erro de mão.
+// Simulated headset: the "true" camera differs from the initial value and taps have hand error.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CAMERA_PRIOR, boardCorners3D, boardFromTouches, createCalibration, createPoseBuffer, project, squarePoint } from '../calibration.js';
@@ -11,7 +11,7 @@ const TRUE_BOARD = { x: 0.02, y: 0.74, z: -0.45, angle: 0.2, size: 0.34 };
 const TRUE_CAMERA = { focal: 0.70, tx: 0.03, ty: -0.02, tz: -0.07, pitch: -0.14, yaw: 0.02, roll: 0.01, latency: 0.13 };
 const W = 1280, H = 960;
 
-// Cabeça a `p` olhando para o tabuleiro, com um desvio.
+// Head at `p` looking at the board, with a deviation.
 function lookAt(p, target, dyaw = 0, dpitch = 0) {
   const d = target.map((v, i) => v - p[i]);
   const yaw = Math.atan2(-d[0], -d[2]) + dyaw, pitch = Math.atan2(d[1], Math.hypot(d[0], d[2])) + dpitch;
@@ -19,7 +19,7 @@ function lookAt(p, target, dyaw = 0, dpitch = 0) {
   return [cy * sp, sy * cp, -sy * sp, cy * cp];
 }
 
-// Cabeça que se mexe de verdade: vai e vem com giro de até ~40°/s.
+// A head that really moves: back and forth with rotation up to ~40°/s.
 const motion = (t) => {
   const s = t / 1000;
   const p = [0.18 * Math.sin(s * 0.7), 1.18 + 0.08 * Math.sin(s * 0.45), 0.02 + 0.08 * Math.cos(s * 0.9)];

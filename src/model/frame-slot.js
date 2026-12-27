@@ -1,15 +1,15 @@
-// Espaço único do Modelo: guarda um quadro até chegar o BoardCorners do mesmo frameId
-// (interfaces, "Fila de quadros"). Não depende do navegador nem do ONNX.
+// The Model's single slot: keeps a frame until the BoardCorners with the same frameId arrives
+// (interfaces, "Frame queue"). Depends neither on the browser nor on ONNX.
 
 /**
  * @param {object} options
- * @param {(frame, corners) => Promise<object|null>} options.read devolve a BoardReading ou null
+ * @param {(frame, corners) => Promise<object|null>} options.read returns the BoardReading or null
  * @param {(message) => void} options.post
  */
 export function createFrameSlot({ read, post, timeoutMs = 500, setTimer = setTimeout, clearTimer = clearTimeout }) {
-  let held = null; // quadro à espera dos cantos
+  let held = null; // frame waiting for the corners
   let timer = null;
-  let lastCorners = null; // cantos que chegaram antes do quadro
+  let lastCorners = null; // corners that arrived before the frame
   let busy = false;
 
   const done = (frameId, dropped) => post({ type: 'frameDone', from: 'model', frameId, dropped });
@@ -35,7 +35,7 @@ export function createFrameSlot({ read, post, timeoutMs = 500, setTimer = setTim
     busy = true;
     let dropped = true;
     try {
-      const reading = await read(frame, corners); // null: nada a informar neste quadro
+      const reading = await read(frame, corners); // null: nothing to report on this frame
       if (reading) {
         post(reading);
         dropped = false;
@@ -51,7 +51,7 @@ export function createFrameSlot({ read, post, timeoutMs = 500, setTimer = setTim
 
   return {
     async frame(frame) {
-      if (busy) return discard(frame); // a Câmera não deveria enviar, mas não acumula
+      if (busy) return discard(frame); // the Camera should not send it, but do not accumulate
       if (held) discard(release());
       held = frame;
       if (lastCorners?.frameId === frame.frameId) return match(lastCorners);

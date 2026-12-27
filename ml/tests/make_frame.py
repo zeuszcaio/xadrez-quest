@@ -1,5 +1,5 @@
-"""Um quadro sintético com rótulos, para o teste no navegador.
-Uso: python ml/tests/make_frame.py saida.jpg saida.json"""
+"""A synthetic frame with labels, for the browser test.
+Usage: python ml/tests/make_frame.py out.jpg out.json"""
 import json
 import sys
 from pathlib import Path

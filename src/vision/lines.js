@@ -1,12 +1,12 @@
-// Sem marcadores: parte de 4 cantos conhecidos e acompanha os 49 cruzamentos
-// internos do tabuleiro de um quadro para o outro.
+// Without markers: starts from 4 known corners and tracks the board's 49 inner
+// crossings from one frame to the next.
 import { applyH, fitH, ransacH, BOARD_CORNERS } from './homography.js';
 import { sample } from './image.js';
 
 const SMALL = 8;
 export const MIN_EDGE = 0.75;
-const SOLID = 0.375; // casas inequívocas que cada fileira de fora precisa ter
-// (pior das quatro fileiras de fora, numa escala de 0 a 1)
+const SOLID = 0.375; // unambiguous squares each outer rank must have
+// (worst of the four outer ranks, on a scale from 0 to 1)
 
 function shrink({ width, height, data }) {
   const w = (width / SMALL) | 0, h = (height / SMALL) | 0;
@@ -16,7 +16,7 @@ function shrink({ width, height, data }) {
   return { w, h, data: out };
 }
 
-// Deslocamento global (movimento de cabeça é quase uma translação na imagem).
+// Global shift (head movement is almost a translation in the image).
 function globalShift(a, b) {
   const R = Math.round(a.w / 5);
   let best = Infinity, bx = 0, by = 0;
@@ -31,16 +31,16 @@ function globalShift(a, b) {
   return [bx * SMALL, by * SMALL];
 }
 
-// Contraste em xadrez num anel: amostra os quatro quadrantes ao redor do ponto.
-// Positivo quando os quadrantes (+,+) e (-,-) são os claros.
+// Checkerboard contrast on a ring: samples the four quadrants around the point.
+// Positive when quadrants (+,+) and (-,-) are the light ones.
 function saddle(gray, x, y, ux, uy, vx, vy) {
   const q = (s, t) => sample(gray, x + s * ux + t * vx, y + s * uy + t * vy);
   const a = q(1, 1), b = q(-1, 1), c = q(-1, -1), d = q(1, -1);
   return { contrast: (a + c - b - d) / 2, noise: (Math.abs(a - c) + Math.abs(b - d)) / 2 };
 }
 
-// Refino de subpixel: no cruzamento, o gradiente de cada ponto da janela é
-// perpendicular à reta que o liga ao centro.
+// Subpixel refinement: at the crossing, the gradient of each window point is
+// perpendicular to the line joining it to the center.
 export function subpixel(gray, [x, y], win) {
   let cx = x, cy = y;
   for (let it = 0; it < 5; it++) {
@@ -60,13 +60,13 @@ export function subpixel(gray, [x, y], win) {
     cx = nx; cy = ny;
     if (moved < 0.05) break;
   }
-  // Fugiu da janela: era uma borda reta ou uma peça, não um cruzamento.
+  // Left the window: it was a straight edge or a piece, not a crossing.
   return Math.hypot(cx - x, cy - y) <= win * 1.5 ? [cx, cy] : null;
 }
 
-// Os cruzamentos se repetem: um encaixe 2 casas para o lado também "fecha". Aqui conferimos
-// se as quatro fileiras de fora ainda alternam claro e escuro (borda e mesa não alternam).
-// Amostra perto dos cantos de cada casa, onde a peça não cobre. Devolve a pior das quatro.
+// Crossings repeat: a fit 2 squares to the side also "closes". Here we check
+// whether the four outer ranks still alternate light and dark (border and table do not).
+// Samples near the corners of each square, where the piece does not cover. Returns the worst of the four.
 export function edgeScore(gray, h, detail = false) {
   const cells = [];
   for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) {
@@ -78,13 +78,13 @@ export function edgeScore(gray, h, detail = false) {
   const median = (light) => cells.filter((c) => c.light === light).map((c) => c.mid).sort((a, b) => a - b)[16];
   const light = median(true), dark = median(false);
   if (light - dark < 15) return detail ? { min: 0, total: 0 } : 0;
-  // Basta metade das amostras: uma peça (a sua ou a da frente) pode cobrir parte da casa.
-  // A margem faz a mesa, de tom intermediário, não passar nem por clara nem por escura.
+  // Half of the samples is enough: a piece (its own or the one in front) may cover part of the square.
+  // The margin keeps the table, of an intermediate tone, from passing as either light or dark.
   const mid = (light + dark) / 2, margin = 0.15 * (light - dark);
   const count = (c, light) => c.v.filter((v) => (light ? v > mid + margin : v < mid - margin)).length;
   const ok = (c) => count(c, c.light) >= 2;
-  // Numa casa de verdade os tons certos costumam ganhar dos opostos. A moldura com um filete
-  // escuro dá metade de cada tom em toda "casa" e passaria por uma nona fileira: aí ela reprova.
+  // On a real square the right tones usually beat the opposite ones. A border with a dark
+  // fillet gives half of each tone in every "square" and would pass as a ninth rank: there it fails.
   const clear = (c) => ok(c) && count(c, c.light) > count(c, !c.light);
   const edges = [(c) => c.i === 0, (c) => c.i === 7, (c) => c.j === 0, (c) => c.j === 7];
   const worst = (test) => Math.min(...edges.map((edge) => cells.filter((c) => edge(c) && test(c)).length / 8));
@@ -103,7 +103,7 @@ export function createLineTracker() {
   let h = null, small = null, misses = 0;
 
   return {
-    /** Começa (ou recomeça) a partir de cantos conhecidos em `gray`. */
+    /** Starts (or restarts) from known corners in `gray`. */
     init(gray, corners) {
       h = fitH(BOARD_CORNERS, corners);
       small = shrink(gray);
@@ -111,7 +111,7 @@ export function createLineTracker() {
     },
     get active() { return !!h; },
     get misses() { return misses; },
-    /** @returns {{corners, confidence, h}|null} null = perdeu o tabuleiro. */
+    /** @returns {{corners, confidence, h}|null} null = lost the board. */
     track(gray) {
       if (!h) return null;
       const nowSmall = shrink(gray);
@@ -129,7 +129,7 @@ export function createLineTracker() {
           if (p[0] < 4 || p[1] < 4 || p[0] > gray.width - 4 || p[1] > gray.height - 4) continue;
           const cell = Math.hypot(ux, uy) / 0.22;
           const R = Math.round(cell * (pass ? 0.15 : 0.3));
-          // a8 é casa clara: a cor esperada em cada cruzamento é conhecida.
+          // a8 is a light square: the color expected at each crossing is known.
           const sign = (i + j) % 2 ? -1 : 1;
           let best = 0;
           const scores = [];
@@ -140,7 +140,7 @@ export function createLineTracker() {
             if (v > best) best = v;
           }
           if (best < 25) continue;
-          // A resposta é um platô em volta do cruzamento: parte do centro dele.
+          // The response is a plateau around the crossing: start at its center.
           const top = scores.filter((s) => s[0] > 0.8 * best);
           const start = [p[0] + top.reduce((a, s) => a + s[1], 0) / top.length, p[1] + top.reduce((a, s) => a + s[2], 0) / top.length];
           const point = subpixel(gray, start, Math.max(3, Math.min(8, Math.round(cell * 0.12))));
@@ -154,9 +154,9 @@ export function createLineTracker() {
         guess = fit.h;
         result = { h: guess, inliers: fit.inliers.length };
       }
-      // Um encaixe quase parado não pode ter pulado de casa: vale mesmo com a mão sobre a borda.
-      // Longe do anterior, só vale se as quatro fileiras de fora conferirem.
-      // O estado bom fica guardado: a próxima tentativa parte dele.
+      // An almost still fit cannot have jumped a square: it holds even with a hand over the edge.
+      // Far from the previous one, it only holds if the four outer ranks check out.
+      // The good state is kept: the next attempt starts from it.
       if (!result || result.inliers < 14 || (!still(h, result.h) && edgeScore(gray, result.h) < MIN_EDGE)) { misses++; return null; }
       misses = 0;
       h = result.h;

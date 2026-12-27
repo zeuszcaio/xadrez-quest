@@ -1,4 +1,4 @@
-"""Treino curto em CPU e exportação para ONNX. Uso: python ml/train.py"""
+"""Short CPU training and ONNX export. Usage: python ml/train.py"""
 import argparse
 import time
 
@@ -12,7 +12,7 @@ def block(a, b):
 
 
 class PieceNet(nn.Module):
-    """Entrada: recortes [N,4,96,64] em 0..1. Saída: logits de 13 classes (tipo) ou 3 (vazia, branca, preta)."""
+    """Input: crops [N,4,96,64] in 0..1. Output: logits of 13 classes (type) or 3 (empty, white, black)."""
 
     def __init__(self, classes=13):
         super().__init__()
@@ -37,14 +37,14 @@ class Probabilities(nn.Module):
 def load(data, name, classes=13, boards=0):
     x = np.load(f"{data}/{name}_x.npy", mmap_mode="r")
     y = torch.from_numpy(np.load(f"{data}/{name}_y.npy"))
-    if classes == 3:  # 0 vazia, 1 branca, 2 preta
+    if classes == 3:  # 0 empty, 1 white, 2 black
         y = (y > 0).long() + (y > 6).long()
     n = boards * 64 if boards else len(y)
     return x[:n], y[:n]
 
 
 def motion_blur(rgb):
-    """Borrão de cabeça em movimento: média em linha, horizontal ou vertical, até 25 pixels."""
+    """Moving-head blur: line average, horizontal or vertical, up to 25 pixels."""
     length = 2 * int(torch.randint(1, 13, ())) + 1
     pad = length // 2
     kernel, padding = ((1, length), (pad, pad, 0, 0)) if torch.rand(()) < 0.5 else ((length, 1), (0, 0, pad, pad))
@@ -55,7 +55,7 @@ def augment(x):
     n = x.shape[0]
     rgb = x[:, :3] * (0.7 + 0.6 * torch.rand(n, 1, 1, 1)) * (0.85 + 0.3 * torch.rand(n, 3, 1, 1))
     rgb = (rgb + 0.15 * torch.rand(n, 1, 1, 1) - 0.075).clamp(0, 1)
-    blurred = int(n * 0.5)  # metade do lote, já embaralhado
+    blurred = int(n * 0.5)  # half of the batch, already shuffled
     rgb[:blurred] = motion_blur(rgb[:blurred])
     dy, dx = torch.randint(-4, 5, (2,)).tolist()
     return torch.roll(torch.cat([rgb, x[:, 3:]], 1), (dy, dx), (2, 3))
@@ -97,7 +97,7 @@ if __name__ == "__main__":
         total = 0.0
         for s in range(len(y) // batch):
             idx = perm[s * batch:(s + 1) * batch].numpy()
-            idx.sort()  # leitura do disco em ordem; reembaralha depois
+            idx.sort()  # reads the disk in order; reshuffles afterwards
             mix = torch.randperm(batch)
             idx = idx[mix.numpy()]
             xb = augment(torch.from_numpy(x[idx]).float() / 255)

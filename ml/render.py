@@ -1,9 +1,9 @@
-"""Renderizador sintético próprio (sem malhas, texturas ou fotos de terceiros).
+"""Our own synthetic renderer (no third-party meshes, textures or photos).
 
-`variant="base"` são formas e cores genéricas. `variant="set"` imita o jogo do usuário
-(peças amarelas e pretas baixas, tabuleiro verde e branco com moldura, visto de longe e com
-pouca luz). `variant="shifted"` muda proporções e cores, para mostrar quanto o acerto cai
-fora do que foi treinado.
+`variant="base"` uses generic shapes and colors. `variant="set"` imitates the user's set
+(low yellow and black pieces, green and white board with a border, seen from far and in
+low light). `variant="shifted"` changes proportions and colors, to show how much accuracy drops
+outside what was trained.
 """
 import io
 
@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw, ImageFilter
 PIECES = "PNBRQKpnbrqk"
 SEGMENTS = 14
 
-# Perfis de revolução (raio, altura) em casas.
+# Revolution profiles (radius, height) in squares.
 BASE = [(0.34, 0.0), (0.34, 0.08), (0.27, 0.13), (0.24, 0.17)]
 PROFILES = {
     "p": BASE + [(0.13, 0.45), (0.2, 0.52), (0.09, 0.58), (0.17, 0.68), (0.17, 0.76), (0.09, 0.85), (0.0, 0.87)],
@@ -27,7 +27,7 @@ KNIGHT_HEAD = [(-0.22, 0.26), (0.2, 0.26), (0.17, 0.55), (0.02, 0.68), (0.33, 0.
                (0.1, 1.06), (0.04, 1.17), (-0.03, 1.07), (-0.18, 0.98), (-0.27, 0.72)]
 
 
-# Jogo de viagem de plástico: peças baixas, de base larga.
+# Plastic travel set: low pieces with wide bases.
 SET_BASE = [(0.38, 0.0), (0.38, 0.09), (0.31, 0.15), (0.27, 0.2)]
 SET_PROFILES = {
     "p": SET_BASE + [(0.14, 0.42), (0.21, 0.47), (0.1, 0.53), (0.16, 0.62), (0.17, 0.71), (0.11, 0.79), (0.0, 0.83)],
@@ -73,14 +73,14 @@ def extrude(outline, depth):
 
 
 def normal(face):
-    n = np.zeros(3)  # método de Newell, vale para polígono não convexo
+    n = np.zeros(3)  # Newell's method, valid for a non-convex polygon
     for a, b in zip(face, np.roll(face, -1, axis=0)):
         n += np.cross(a, b)
     return n / (np.linalg.norm(n) or 1)
 
 
 def piece_mesh(kind, style="base"):
-    """Lista de (face, normal para fora)."""
+    """List of (face, outward normal)."""
     real = style == "set"
     groups = [lathe((SET_PROFILES if real else PROFILES)[kind])]
     if kind == "n":
@@ -89,7 +89,7 @@ def piece_mesh(kind, style="base"):
         z = 1.38 if real else 1.48
         height = 0.2 if real else 0.3
         groups.append(box(0, 0, z, 0.07, 0.07, height) + box(0, 0, z + height * 0.45, 0.2, 0.07, 0.06))
-    if real and kind in "rq":  # dentes da torre e da coroa
+    if real and kind in "rq":  # teeth of the rook and the crown
         n, radius, z = (4, 0.23, 1.0) if kind == "r" else (8, 0.2, 1.25)
         for a in np.linspace(0, 2 * np.pi, n, endpoint=False):
             groups.append(box(radius * np.cos(a), radius * np.sin(a), z, 0.09, 0.09, 0.09))
@@ -112,7 +112,7 @@ MESHES = {style: {k: piece_mesh(k, style) for k in PROFILES} for style in ("base
 
 
 def random_position(rng):
-    """64 rótulos: 0 = vazia, 1..12 = PIECES. Amostragem equilibrada, não é jogo legal."""
+    """64 labels: 0 = empty, 1..12 = PIECES. Balanced sampling, not a legal game."""
     labels = np.zeros(64, np.int64)
     count = rng.integers(14, 40)
     idx = rng.choice(64, count, replace=False)
@@ -121,7 +121,7 @@ def random_position(rng):
 
 
 def random_camera(rng, width, height, far=16):
-    """Câmera em volta do tabuleiro, como alguém sentado olhando para ele."""
+    """Camera around the board, like someone sitting and looking at it."""
     for _ in range(100):
         f = width * rng.uniform(0.62, 0.95)
         elev = np.radians(rng.uniform(20, 75))
@@ -129,7 +129,7 @@ def random_camera(rng, width, height, far=16):
         azim = np.radians(side + rng.uniform(-30, 30))
         dist = rng.uniform(10, far)
         target = np.array([4 + rng.uniform(-0.6, 0.6), 4 + rng.uniform(-0.6, 0.6), 0])
-        # mundo: x = u, y = -v (mão direita), z para cima
+        # world: x = u, y = -v (right hand), z up
         t = target * (1, -1, 1)
         eye = t + dist * np.array([np.cos(elev) * np.sin(azim), -np.cos(elev) * np.cos(azim), np.sin(elev)])
         fwd = (t - eye) / np.linalg.norm(t - eye)
@@ -152,7 +152,7 @@ def to_pixels(cam, pts):
 
 
 def render(rng, labels, variant="base", width=1280, height=960):
-    """Devolve (imagem RGB uint8, cantos a8 h8 h1 a1 em pixels)."""
+    """Returns (uint8 RGB image, corners a8 h8 h1 a1 in pixels)."""
     shifted = variant == "shifted"
     real = variant == "set"
     cam, corners = random_camera(rng, width, height, far=28 if real else 16)
@@ -162,7 +162,7 @@ def render(rng, labels, variant="base", width=1280, height=960):
         table = np.array((140, 170, 135)) + rng.integers(-30, 31, 3)
     img = Image.new("RGB", (width, height), tuple(int(c) for c in table))
     draw = ImageDraw.Draw(img)
-    for _ in range(25):  # tralha na mesa
+    for _ in range(25):  # clutter on the table
         x, y = rng.uniform(0, width), rng.uniform(0, height)
         r = rng.uniform(10, 120)
         draw.ellipse([x - r, y - r * 0.6, x + r, y + r * 0.6], fill=tuple(int(c) for c in rng.integers(0, 256, 3)))
@@ -201,7 +201,7 @@ def render(rng, labels, variant="base", width=1280, height=960):
     white = np.array((225, 210, 180.0)) + rng.uniform(-25, 25, 3)
     black = np.array((55, 42, 35.0)) + rng.uniform(-25, 25, 3)
     if real:
-        # de amarelo forte a quase creme: peça pálida em casa clara é o caso difícil
+        # from strong yellow to almost cream: a pale piece on a light square is the hard case
         white = np.array((205, 150, 45.0)) + rng.uniform(0, 1) * np.array((8, 48, 110.0)) + rng.uniform(-20, 20, 3)
         black = np.array((42, 40, 36.0)) + rng.uniform(-14, 14, 3)
     if shifted:
@@ -217,7 +217,7 @@ def render(rng, labels, variant="base", width=1280, height=960):
         y = -(i // 8 + 0.5 + rng.uniform(-0.12, 0.12))
         placed.append((np.linalg.norm(eye - (x, y, 0.5)), ch, x, y))
     ang = np.linspace(0, 2 * np.pi, 14, endpoint=False)
-    for _, _, x, y in placed:  # sombra de contato
+    for _, _, x, y in placed:  # contact shadow
         poly(np.c_[x + 0.4 * np.cos(ang) - 0.12 * light[0], y + 0.4 * np.sin(ang) - 0.12 * light[1], 0 * ang],
              dark_sq * 0.55)
 
