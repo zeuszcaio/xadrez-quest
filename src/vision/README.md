@@ -1,41 +1,41 @@
-# Visão: onde está o tabuleiro
+# Vision: where the board is
 
-`worker.js` recebe `frame` e `boardPrior` e responde `boardCorners` (com `oriented`, `stable`, `residualPx` e `occluded`) e `frameDone`, conforme as interfaces v5.
+`worker.js` receives `frame` and `boardPrior` and replies with `boardCorners` (with `oriented`, `stable`, `residualPx` and `occluded`) and `frameDone`, following interfaces v5.
 
 ```js
 const vision = new Worker('src/vision/worker.js', { type: 'module' });
 ```
 
-## Como funciona
-1. **Acha sozinho** (`finder.js`): detecta os cruzamentos das casas na imagem inteira, monta a grade e escolhe o encaixe 8x8.
-2. **Acompanha** (`lines.js`): quadro a quadro, segue os 49 cruzamentos internos.
-3. **Orientação:** o primeiro resultado sai com `oriented: false` e cantos em sentido horário. O comando `setWhiteSide` diz o lado das brancas. a8 precisa ser casa clara; um lado a 90° do certo é ignorado.
-4. **`stable` e `occluded`** (`stability.js`): `stable: false` só em quadro borrado de verdade (borrão acima de 0,45 casa), com o contraste muito caído ou com mais de 40 casas cobertas. A cabeça se mexendo, sozinha, não descarta. Mão ou braço na frente sai como `stable: true` com as casas em `occluded`; quem lê as peças deve ignorar essas casas.
-5. **Posição prevista** (`boardPrior`, da Câmera/AR, antes do `frame` de mesmo `frameId`): procura as linhas perto do previsto e devolve `source: "lines"` com `residualPx` (distância média entre previsto e achado), ou `source: "pose"` com os cantos previstos se não achar. Com previsão o lado das brancas não é perguntado de novo; só `recalibrate` apaga.
-6. **Marcadores impressos** (`markers.js`): opcionais. Com eles não é preciso tocar no lado das brancas. Quadrado preto de 60 mm; a folha atual da fase 1 (32 mm) falha com a cabeça virando.
+## How it works
+1. **Finds it by itself** (`finder.js`): detects the square crossings over the whole image, builds the grid and picks the 8x8 fit.
+2. **Tracks** (`lines.js`): frame by frame, follows the 49 inner crossings.
+3. **Orientation:** the first result comes with `oriented: false` and corners clockwise. The `setWhiteSide` command says where white is. a8 must be a light square; a side 90° off is ignored.
+4. **`stable` and `occluded`** (`stability.js`): `stable: false` only on a truly blurred frame (blur above 0.45 square), with much lower contrast or with more than 40 squares covered. A moving head alone does not drop it. A hand or arm in the way comes out as `stable: true` with the squares in `occluded`; whoever reads the pieces must ignore those squares.
+5. **Predicted position** (`boardPrior`, from Camera/AR, before the `frame` with the same `frameId`): looks for the lines near the prediction and returns `source: "lines"` with `residualPx` (mean distance between predicted and found), or `source: "pose"` with the predicted corners if it finds none. With a prediction, white's side is not asked again; only `recalibrate` clears it.
+6. **Printed markers** (`markers.js`): optional. With them there is no need to tap white's side. 60 mm black square; the current phase 1 sheet (32 mm) fails when the head turns.
 
-`setCorners` (a8, h8, h1, a1) continua valendo como plano B. Depois de calibrar com marcadores, o Worker devolve `{type:'layout'}`, que a página pode guardar e reenviar.
+`setCorners` (a8, h8, h1, a1) still works as plan B. After calibrating with markers, the Worker returns `{type:'layout'}`, which the page can store and send again.
 
-## Mão como guia
-`boardCorners.hand = { state: 'none' | 'over' | 'left', squares }`. Compara cada casa, já alinhada ao tabuleiro, com o quadro anterior: 3 casas vizinhas ou mais mudando são mão. `over` enquanto ela está sobre o tabuleiro; `left` sai uma vez, no primeiro momento calmo, com as casas por onde passou e as que ficaram diferentes. É só prioridade: quem lê confere as 64.
+## Hand as a guide
+`boardCorners.hand = { state: 'none' | 'over' | 'left', squares }`. It compares each square, already aligned to the board, with the previous frame: 3 or more neighboring squares changing is a hand. `over` while it is above the board; `left` is sent once, at the first calm moment, with the squares it passed over and those that ended up different. It is only a priority: the reader checks all 64.
 
-Medido nas 9 fotos reais com mão **desenhada** (um tom liso) e alinhamento tremido de propósito: a mão foi vista e a saída avisada em 9 de 9; alarmes falsos em 180 quadros sem mão: 0 com erro de 0,03, 0,07 e 0,12 casa. Custo: cerca de 3 ms por quadro num computador. A ponta da mão pode ficar uma casa de fora. Não testado com mão de verdade.
+Measured on the 9 real photos with a **drawn** hand (a flat tone) and deliberately shaky alignment: the hand was seen and its exit reported in 9 of 9; false alarms over 180 frames without a hand: 0 with errors of 0.03, 0.07 and 0.12 square. Cost: about 3 ms per frame on a computer. The tip of the hand may be left out by one square. Not tested with a real hand.
 
-## Vista de ângulo
-Calibrado de frente, em simulação (507 quadros, `revisao/regressao/angulos.py`, um quadro isolado), o contorno escorregava uma fileira para a moldura do tabuleiro a 10–30° para um lado (até 19,5 casas erradas por quadro). Com a correção: até 0,4 casa errada por quadro a ±30° para os lados, três luzes. Olhando 20° mais baixo que na calibração ainda há 1 a 1,6 casa errada por quadro, e a 30° mais baixo a leitura falha.
+## Viewed from an angle
+Calibrated from the front, in simulation (507 frames, `revisao/regressao/angulos.py`, a single isolated frame), the outline slipped by one rank onto the board's border at 10–30° to one side (up to 19.5 wrong squares per frame). With the fix: up to 0.4 wrong square per frame at ±30° to the sides, three lighting conditions. Looking 20° lower than in calibration there are still 1 to 1.6 wrong squares per frame, and at 30° lower the reading fails.
 
-## Medições
-Nada disto foi testado rodando no óculos. Os tempos são de um computador; no Quest devem ser várias vezes maiores.
+## Measurements
+None of this was tested running on the headset. Times are from a computer; on the Quest they should be several times longer.
 
-- **9 fotos reais do Quest 3S** (sem marcadores, tabuleiro verde e creme, posição inicial): cantos achados sozinho em 9 de 9, com diferença de até 0,05 casa em relação a um ajuste a partir de cantos marcados à mão. São as mesmas fotos usadas para ajustar o código, então não medem como ele se sai em fotos novas, outra luz ou outro tabuleiro. As fotos não estão no repositório.
-- **Mão e braço simulados sobre as 9 fotos**, cabeça parada: todas seguem `stable`, com 8 a 12 casas em `occluded`; sem a mão, nenhuma casa é dada como coberta.
-- **Previsão deslocada de 0,3 a 2,3 casas nas 9 fotos** (54 casos): o tabuleiro certo foi achado em todos.
-- **Simulação com movimento** (`node sim/compare.js`): certo (pior canto a menos de 0,2 casa) em 100% dos quadros com pico de 30°/s, 96% a 90°/s (o resto sem resposta) e 8% a 180°/s (4% errado, o resto sem resposta). Leitura quadro a quadro só com marcadores não acha nada a 90°/s por causa do borrão.
+- **9 real Quest 3S photos** (no markers, green and cream board, initial position): corners found automatically in 9 of 9, within 0.05 square of a fit from hand-marked corners. They are the same photos used to tune the code, so they do not measure how it does on new photos, other lighting or another board. The photos are not in the repository.
+- **Simulated hand and arm over the 9 photos**, still head: all remain `stable`, with 8 to 12 squares in `occluded`; without the hand, no square is reported as covered.
+- **Prediction offset by 0.3 to 2.3 squares on the 9 photos** (54 cases): the right board was found in all.
+- **Simulation with movement** (`node sim/compare.js`): correct (worst corner under 0.2 square) on 100% of frames with a 30°/s peak, 96% at 90°/s (the rest unanswered) and 8% at 180°/s (4% wrong, the rest unanswered). Frame-by-frame reading with markers only finds nothing at 90°/s because of blur.
 
-## Limites conhecidos
-- A busca automática precisa de tabuleiro inteiro na imagem e das casas claras e escuras com bom contraste. Com muitas peças no meio do jogo há menos cruzamentos; se perder, mantém o lado das brancas quando o tabuleiro reaparece no mesmo lugar.
-- Só contam como cobertas manchas de 3 casas vizinhas ou mais: uma ponta de dedo sobre 1 ou 2 casas passa; quem confere o lance legal precisa recusar.
-- Cópia de js-aruco2 (MIT) em `vendor/`, convertida para módulo ES.
+## Known limits
+- The automatic search needs the whole board in the image and light and dark squares with good contrast. With many pieces in mid-game there are fewer crossings; if it loses the board, it keeps white's side when the board reappears in the same place.
+- Only patches of 3 or more neighboring squares count as covered: a fingertip over 1 or 2 squares gets through; whoever checks the legal move must reject it.
+- Copy of js-aruco2 (MIT) in `vendor/`, converted to an ES module.
 
-## Testes
+## Tests
 `node --test src/vision/test/*.test.js`

@@ -1,60 +1,63 @@
 # xadrez-quest
 
-Treinador de xadrez em realidade aumentada no navegador do Meta Quest 3S: vê um tabuleiro real,
-acompanha os lances e mostra o melhor. Uso só para treino, sem integração com partidas online. Tudo
-roda no óculos; não há servidor próprio.
+Augmented reality chess trainer in the Meta Quest 3S browser: it sees a real board, follows the moves
+and shows the best one. For practice only, with no integration with online games. Everything runs on
+the headset; there is no server of our own. The app's interface is in Portuguese.
 
-A história completa, com as decisões e o resultado de cada teste, está em
+The full history, with the decisions and the result of each test, is in
 [docs/historico.md](docs/historico.md).
 
-## Endereços
+## Addresses
 
-| Versão | Link | O que é | Testado no óculos |
+| Version | Link | What it is | Tested on the headset |
 |---|---|---|---|
-| V1.10 | [/treinador-teste/](https://zeuszcaio.github.io/xadrez-quest/treinador-teste/) | Correções e itens novos (lado, bipes, mão como guia, ângulo) | Sim, errava fora da visão de frente; a correção ainda não foi testada |
-| V1.4 | [/treinador/](https://zeuszcaio.github.io/xadrez-quest/treinador/) | Calibração, seta e histórico | Sim, com problemas no contorno e em lances rápidos |
-| V1.2 | [/partida/](https://zeuszcaio.github.io/xadrez-quest/partida/) | Primeira partida, só pela imagem, com diagrama | Sim, lances bem reconhecidos |
-| V1.3 | [/etapa1/](https://zeuszcaio.github.io/xadrez-quest/etapa1/) | Ajuste dos painéis | Não |
-| V1.1 | [/](https://zeuszcaio.github.io/xadrez-quest/) | Teste de viabilidade da fase 1 | Sim |
+| V2.0 | [/treinador-teste/](https://zeuszcaio.github.io/xadrez-quest/treinador-teste/) | Fixes and new items (side, beeps, hand as a guide, angle) | Yes, it failed when not viewed from the front; the fix has not been tested yet |
+| V1.4 | [/treinador/](https://zeuszcaio.github.io/xadrez-quest/treinador/) | Calibration, arrow and history | Yes, with problems in the outline and fast moves |
+| V1.2 | [/partida/](https://zeuszcaio.github.io/xadrez-quest/partida/) | First game, from the image only, with a diagram | Yes, moves recognized well |
+| V1.3 | [/etapa1/](https://zeuszcaio.github.io/xadrez-quest/etapa1/) | Panel adjustments | No |
+| V1.1 | [/](https://zeuszcaio.github.io/xadrez-quest/) | Phase 1 feasibility test | Yes |
 
-A lista de todas as versões está no [histórico](docs/historico.md#versões).
+The list of all versions is in the [history](docs/historico.md#versions).
 
-## Como usar
+## How to use
 
-1. Monte a posição inicial, com boa luz.
-2. Abra o link no navegador do óculos, toque em **Abrir câmera** (permita também as câmeras do
-   headset) e depois em **Entrar em AR**.
-3. Toque em **Calibrar tabuleiro** e marque os 4 cantos das casas, sem a borda, encostando no
-   tabuleiro.
-4. Olhe o tabuleiro de alguns ângulos até aparecer **Ajuste pronto** e jogue.
-5. No `/treinador-teste/`, escolha no painel o seu lado; a dica só aparece na sua vez.
-6. Para relatar um problema, toque em **Copiar relatório**.
+The names in bold are the on-screen labels.
 
-`/partida/` não tem calibração: basta olhar o tabuleiro inteiro e confirmar o lado das brancas.
+1. Set up the starting position, with good light.
+2. Open the link in the headset browser, tap **Abrir câmera** (open camera; also allow the headset
+   cameras) and then **Entrar em AR** (enter AR).
+3. Tap **Calibrar tabuleiro** (calibrate board) and mark the 4 corners of the squares, without the
+   border, touching the board.
+4. Look at the board from a few angles until **Ajuste pronto** (fit ready) appears, and play.
+5. At `/treinador-teste/`, choose your side on the panel; the hint only appears on your turn.
+6. To report a problem, tap **Copiar relatório** (copy report).
 
-## Como funciona
+`/partida/` has no calibration: just look at the whole board and confirm white's side.
 
-A página acha o tabuleiro pelas linhas, lê cada casa como vazia, branca ou preta (cores calibradas na
-posição inicial) e aceita um lance quando as regras explicam a mudança. O Stockfish calcula a dica.
+## How it works
 
-| Pasta | Conteúdo |
+The page finds the board from its lines, reads each square as empty, white or black (colors calibrated
+on the starting position) and accepts a move when the rules explain the change. Stockfish computes the
+hint.
+
+| Folder | Contents |
 |---|---|
-| `src/ar/` | Câmera, AR, calibração, painéis e seta |
-| `src/vision/` | [Localização do tabuleiro](src/vision/README.md) |
-| `src/model/`, `ml/` | [Leitura das peças e treino](ml/README.md) |
-| `src/chess/` | [Regras, dedução de lances, motor e painel](src/chess/README.md) |
-| `src/pwa/`, `docs/` | [Cache offline](docs/offline.md), [licenças](docs/licencas.md), [interfaces](docs/interfaces.md) |
+| `src/ar/` | Camera, AR, calibration, panels and arrow |
+| `src/vision/` | [Finding the board](src/vision/README.md) |
+| `src/model/`, `ml/` | [Reading the pieces and training](ml/README.md) |
+| `src/chess/` | [Rules, move deduction, engine and panel](src/chess/README.md) |
+| `src/pwa/`, `docs/` | [Offline cache](docs/offline.md), [licenses](docs/licencas.md), [interfaces](docs/interfaces.md) |
 
-## Rodar e testar
+## Run and test
 
-`python3 -m http.server` e abrir `http://localhost:8000`.
+`python3 -m http.server` and open `http://localhost:8000`.
 
 `node --test src/*/test/*.test.js`
 
-O site é publicado pelo GitHub Pages a partir da branch `fase-1-viabilidade`; um merge na `main` não
-publica nada.
+The site is published by GitHub Pages from the `fase-1-viabilidade` branch; a merge into `main`
+publishes nothing.
 
-## Licença
+## License
 
-GPL-3.0 (ver `LICENSE`), porque o projeto distribui o Stockfish. Componentes de terceiros e suas
-licenças: [docs/licencas.md](docs/licencas.md).
+GPL-3.0 (see `LICENSE`), because the project distributes Stockfish. Third-party components and their
+licenses: [docs/licencas.md](docs/licencas.md).

@@ -1,4 +1,4 @@
-# Stockfish.js 19.0.2 (lite, uma thread)
+# Stockfish.js 19.0.2 (lite, single thread)
 
-Copiado sem alterações do pacote npm `stockfish@19.0.2` (pasta `bin/`).
-Licença: GPL-3.0 (`Copying.txt`). Código-fonte: https://github.com/nmrugg/stockfish.js/tree/v19.0.2
+Copied unchanged from the npm package `stockfish@19.0.2` (`bin/` folder).
+License: GPL-3.0 (`Copying.txt`). Source code: https://github.com/nmrugg/stockfish.js/tree/v19.0.2

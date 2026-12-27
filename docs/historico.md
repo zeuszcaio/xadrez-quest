@@ -1,232 +1,240 @@
-# Histórico do projeto
+# Project history
 
-Do primeiro pedido até a versão em teste. Todo o trabalho até aqui foi feito em 26/12/2026, e os
-horários são de Brasília.
+From the first request to the version under test. All the work up to V2.0 was done on 2026-12-26,
+and times are in Brasília time (UTC-3).
 
-Em cada resultado está dito **onde ele foi medido**:
+Each result says **where it was measured**:
 
-- **No óculos:** o autor do projeto testou no Meta Quest 3S.
-- **Nas fotos:** 9 fotos tiradas pelo Quest, quase todas da mesma posição inicial. Também serviram
-  para ajustar o código, então não medem como ele se sai em fotos novas. As fotos não estão no
-  repositório.
-- **Simulado:** computador, quadros desenhados por código ou emulador WebXR.
+- **Headset:** the project author tested it on a Meta Quest 3S.
+- **Photos:** 9 photos taken by the Quest, almost all of the same starting position. They were also
+  used to tune the code, so they do not measure how it does on new photos. The photos are not in the
+  repository.
+- **Simulated:** a computer, frames drawn by code or a WebXR emulator.
 
-## O pedido
+The app's interface is in Portuguese. Button and message names are quoted as they appear on screen.
 
-Uma página que roda no navegador do Quest 3S, vê um tabuleiro de xadrez real, reconhece as peças e
-mostra o melhor lance, só para treino. Sem APK, Unity, backend ou PC ligado; funcionando sem internet
-depois da primeira carga; uma branch e um PR por fase; publicação no GitHub Pages.
+## The request
 
-Plano aprovado com cinco ajustes: tratar o movimento da cabeça como o risco principal; testar na
-fase 1 também o modo avião, o vídeo em AR com a cabeça em movimento e a velocidade de um modelo;
-meta de reconhecimento de no máximo 1 casa errada por posição (20 posições ou mais, 2 luzes, fotos
-fora do treino); treino como fase própria; e a seta caindo na casa certa depois de levantar e voltar.
+A page that runs in the Quest 3S browser, sees a real chessboard, recognizes the pieces and shows the
+best move, for practice only. No APK, Unity, backend or PC running; works offline after the first
+load; one branch and one PR per phase; published on GitHub Pages.
 
-## Versões
+The plan was approved with five adjustments: treat head movement as the main risk; also test in
+phase 1 airplane mode, video in AR with a moving head, and the speed of a model; a recognition goal of
+at most 1 wrong square per position (20 positions or more, 2 lighting conditions, photos not used in
+training); training as its own phase; and the arrow landing on the right square after standing up and
+coming back.
 
-Cada publicação no site tem um número, em ordem. Os endereços não mudaram. Uma publicação nova num
-mesmo endereço substitui a anterior.
+## Versions
 
-| Versão | Publicada em 26/12 | Endereço | O que trouxe |
+Each publication to the site has a number, in order. The addresses did not change. A new publication
+at the same address replaces the previous one.
+
+| Version | Published 2026-12-26 | Address | What it brought |
 |---|---|---|---|
-| V1.0 | 11:24 | `/` | Teste de viabilidade (fase 1) |
-| V1.1 | 11:50 | `/` | Opção de resolução 1728×1728 no teste |
-| V1.2 | 12:31 | `/partida/` | Primeira partida jogável |
-| V1.3 | 12:55 | `/etapa1/` | Painéis baixos e arrastáveis, lado das brancas automático |
-| V1.4 | 13:39 | `/treinador/` | Calibração única, seta, histórico, leitura em movimento |
-| V1.5 | 14:36 | `/treinador-teste/` | Contorno corrigido (PR 16) |
-| V1.6 | 14:44 | `/treinador-teste/` | Respostas rápidas e "perdi a sequência" (PR 17) |
-| V1.7 | 16:51 | `/treinador-teste/` | Lado do jogador, bipes, FEN, motor a 1,5 s, mão como guia (PR 23) |
-| V1.8 | 18:31 | `/treinador-teste/` | Ângulo de visão no relatório e Salvar diagnóstico (PR 24) |
-| V1.9 | 19:35 | `/treinador-teste/` | Contorno visto de lado (PR 26) |
-| V1.10 | 19:47 | `/treinador-teste/` | Leitura de cor retreinada (PR 25) |
+| V1.0 | 11:24 | `/` | Feasibility test (phase 1) |
+| V1.1 | 11:50 | `/` | 1728×1728 resolution option in the test |
+| V1.2 | 12:31 | `/partida/` | First playable game |
+| V1.3 | 12:55 | `/etapa1/` | Low, draggable panels; white's side found automatically |
+| V1.4 | 13:39 | `/treinador/` | One-time calibration, arrow, history, reading while moving |
+| V1.5 | 14:36 | `/treinador-teste/` | Outline fixed (PR 16) |
+| V1.6 | 14:44 | `/treinador-teste/` | Fast replies and "perdi a sequência" (lost track) (PR 17) |
+| V1.7 | 16:51 | `/treinador-teste/` | Player's side, beeps, FEN, 1.5 s engine time, hand as a guide (PR 23) |
+| V1.8 | 18:31 | `/treinador-teste/` | Viewing angle in the report and "Salvar diagnóstico" (save diagnostics) (PR 24) |
+| V1.9 | 19:35 | `/treinador-teste/` | Outline seen from the side (PR 26) |
+| V2.0 | 19:47 | `/treinador-teste/` | Retrained color reading (PR 25) |
 
-## Fase 1: viabilidade
+## Phase 1: feasibility
 
-[PR 1](https://github.com/zeuszcaio/xadrez-quest/pull/1), no ar às 11:24 (V1.0; a V1.1, às 11:50, só acrescentou uma resolução).
+[PR 1](https://github.com/zeuszcaio/xadrez-quest/pull/1), online at 11:24 (V1.0; V1.1, at 11:50,
+only added a resolution).
 
-**No óculos (aprovada às 11:51):**
+**Headset (approved at 11:51):**
 
-| Medida | Resultado |
+| Measure | Result |
 |---|---|
-| Câmera dentro do AR | 1280×960, cerca de 30 quadros/s, maior pausa de 0,09 s com a cabeça em movimento |
-| AR | média de 87 quadros/s, mínima de 58 |
-| Modelo de teste (WebGPU) | 116 a 137 ms por leitura |
-| Modelo de teste (WASM) | 227 a 940 ms |
+| Camera inside AR | 1280×960, about 30 frames/s, longest pause 0.09 s with a moving head |
+| AR | 87 frames/s on average, 58 minimum |
+| Test model (WebGPU) | 116 to 137 ms per reading |
+| Test model (WASM) | 227 to 940 ms |
 
-Não foram testados: marcadores impressos (não havia como imprimir), aquecimento e modo avião.
+Not tested: printed markers (there was no way to print them), heating and airplane mode.
 
-## Fase 2: reconhecer os lances
+## Phase 2: recognizing the moves
 
-**O primeiro modelo não serviu.** O classificador das 13 classes, treinado só com imagens geradas
-por computador ([PR 4](https://github.com/zeuszcaio/xadrez-quest/pull/4)), errou em média 17,8 das 64
-casas **nas fotos**: acertou todas as vazias, mas só 43% das peças.
+**The first model was not good enough.** The 13-class classifier, trained only on computer-generated
+images ([PR 4](https://github.com/zeuszcaio/xadrez-quest/pull/4)), got 17.8 of 64 squares wrong on
+average **on the photos**: every empty square right, but only 43% of the pieces.
 
-**Decisão: modo partida.** Em vez de identificar o tipo de cada peça, o app parte da posição inicial,
-lê só "vazia, branca ou preta" e deduz o lance pelas regras. As 340 fotos de treino previstas não
-foram pedidas. A meta de reconhecimento por tipo de peça continua sem ser atingida.
+**Decision: game mode.** Instead of identifying the type of each piece, the app starts from the
+initial position, reads only "empty, white or black" and deduces the move from the rules. The 340
+training photos that had been planned were not requested. The goal for recognition by piece type is
+still not met.
 
-A leitura de cor com o modelo antigo errava 4,6 casas por foto, principalmente peça branca em casa
-clara (39 certas de 72). Com calibração das cores na posição inicial e um modelo menor de 3 classes,
-caiu para 0,11 casa por foto **nas fotos** ([PR 8](https://github.com/zeuszcaio/xadrez-quest/pull/8)).
+Color reading with the old model got 4.6 squares wrong per photo, mostly white pieces on light squares
+(39 right out of 72). With color calibration on the starting position and a smaller 3-class model, it
+fell to 0.11 squares per photo **on the photos**
+([PR 8](https://github.com/zeuszcaio/xadrez-quest/pull/8)).
 
-**Sem marcadores.** O tabuleiro passou a ser achado pelas próprias linhas
-([PR 7](https://github.com/zeuszcaio/xadrez-quest/pull/7)): 9 de 9 **nas fotos**.
+**No markers.** The board is now found from its own lines
+([PR 7](https://github.com/zeuszcaio/xadrez-quest/pull/7)): 9 of 9 **on the photos**.
 
-A primeira partida jogável saiu às 12:32 em `/partida/` (V1.2)
-([PR 5](https://github.com/zeuszcaio/xadrez-quest/pull/5), com
-[6](https://github.com/zeuszcaio/xadrez-quest/pull/6), 7 e 8). Antes do teste, a indicação do lado
-das brancas (tocar na imagem) se mostrou confusa; a versão seguinte passou a descobrir o lado pelas
-cores e só pedir confirmação.
+The first playable game went out at 12:32 at `/partida/` (V1.2)
+([PR 5](https://github.com/zeuszcaio/xadrez-quest/pull/5), with
+[6](https://github.com/zeuszcaio/xadrez-quest/pull/6), 7 and 8). Before the test, pointing out white's
+side (tapping the image) proved confusing; the next version finds the side from the colors and only
+asks for confirmation.
 
-**No óculos (12:45, `/partida/`):** os lances foram bem reconhecidos. Pedidos: tabuleiro fixo com
-uma calibração só, leitura que não trave com o movimento da cabeça, seta sobre o tabuleiro real,
-painéis na altura da mesa e histórico.
+**Headset (12:45, `/partida/`):** moves were recognized well. Requested: a fixed board with a single
+calibration, reading that does not freeze when the head moves, an arrow on the real board, panels at
+table height and a history.
 
-## Fase 3: tabuleiro fixo, seta e histórico
+## Phase 3: fixed board, arrow and history
 
-- **Painéis** ([PR 9](https://github.com/zeuszcaio/xadrez-quest/pull/9), `/etapa1/`, V1.3, 12:56): mais
-  baixos, arrastáveis, com o lugar lembrado. Testado só no emulador.
-- **Calibração única** com âncora WebXR e pose da cabeça
+- **Panels** ([PR 9](https://github.com/zeuszcaio/xadrez-quest/pull/9), `/etapa1/`, V1.3, 12:56):
+  lower, draggable, with their place remembered. Tested only in the emulator.
+- **One-time calibration** with a WebXR anchor and the head pose
   ([PR 10](https://github.com/zeuszcaio/xadrez-quest/pull/10)).
-- **Histórico**, desfazer e retomada ([PR 11](https://github.com/zeuszcaio/xadrez-quest/pull/11)).
-- **Leitura em movimento** e casas cobertas pela mão
-  ([PR 12](https://github.com/zeuszcaio/xadrez-quest/pull/12) e
+- **History**, undo and resume ([PR 11](https://github.com/zeuszcaio/xadrez-quest/pull/11)).
+- **Reading while moving** and squares covered by the hand
+  ([PR 12](https://github.com/zeuszcaio/xadrez-quest/pull/12) and
   [13](https://github.com/zeuszcaio/xadrez-quest/pull/13)).
-- **Seta** sobre o tabuleiro real ([PR 14](https://github.com/zeuszcaio/xadrez-quest/pull/14), que
-  entrou junto com os anteriores pelo [PR 15](https://github.com/zeuszcaio/xadrez-quest/pull/15)).
+- **Arrow** on the real board ([PR 14](https://github.com/zeuszcaio/xadrez-quest/pull/14), which went
+  in with the previous ones through [PR 15](https://github.com/zeuszcaio/xadrez-quest/pull/15)).
 
-A primeira junção leu menos que a versão já testada (54 de 56 lances): o app via mão onde não havia e
-confundiu um roque grande com um lance de torre. A publicação foi segurada até o conserto. A versão
-saiu às 13:40 em `/treinador/` (V1.4).
+The first combined build read less than the version already tested (54 of 56 moves): the app saw a
+hand where there was none and mistook a queenside castle for a rook move. Publication was held until
+the fix. The version went out at 13:40 at `/treinador/` (V1.4).
 
-**No óculos (`/treinador/`), três problemas:**
+**Headset (`/treinador/`), three problems:**
 
-1. Com resposta rápida do adversário, dois lances chegavam juntos, o app perdia a posição e a dica
-   sumia.
-2. Muitos lances não eram entendidos.
-3. O contorno do tabuleiro em AR saía do lugar ao inclinar o olhar.
+1. When the opponent replied quickly, two moves arrived together, the app lost the position and the
+   hint disappeared.
+2. Many moves were not understood.
+3. The board outline in AR moved out of place when the view was tilted.
 
-**A simulação tinha aprovado essa versão.** Ela não reproduzia um tabuleiro calibrado fora do lugar.
-Depois do teste, um cenário com esse deslocamento entrou na bateria.
+**The simulation had approved that version.** It did not reproduce a board calibrated out of place.
+After the test, a scenario with that offset was added to the test set.
 
-## Correções depois do teste
+## Fixes after the test
 
-[PR 16](https://github.com/zeuszcaio/xadrez-quest/pull/16) e
-[PR 17](https://github.com/zeuszcaio/xadrez-quest/pull/17), em `/treinador-teste/`: V1.5 (14:36) e V1.6 (14:44).
+[PR 16](https://github.com/zeuszcaio/xadrez-quest/pull/16) and
+[PR 17](https://github.com/zeuszcaio/xadrez-quest/pull/17), at `/treinador-teste/`: V1.5 (14:36) and
+V1.6 (14:44).
 
-- **Contorno.** Causa provável (não confirmada no óculos): cantos marcados um pouco fora do plano do
-  tabuleiro. Agora a imagem vale mais que a previsão pela pose, o toque é mostrado por uma bolinha e
-  há botões para subir e descer o contorno.
-- **Lances rápidos.** Sequências de 2 ou 3 lances, aviso "perdi a sequência" e "Continuar daqui", sem
-  recalibrar.
+- **Outline.** Likely cause (not confirmed on the headset): corners marked slightly off the plane of
+  the board. Now the image counts for more than the pose-based prediction, a small ball shows where
+  you touch, and there are buttons to raise and lower the outline.
+- **Fast moves.** Sequences of 2 or 3 moves, a "perdi a sequência" (lost track) notice and "Continuar
+  daqui" (continue from here), without recalibrating.
 
-**Simulado, ainda não testado no óculos:**
+**Simulated, not yet tested on the headset:**
 
-| Medida, com o tabuleiro calibrado fora do lugar | Antes | Depois |
+| Measure, with the board calibrated out of place | Before | After |
 |---|---|---|
-| Lances lidos | 0 de 8 | 8 de 8 |
-| Tempo com o contorno mais de 0,3 casa fora | 92% | 33% |
+| Moves read | 0 of 8 | 8 of 8 |
+| Time with the outline more than 0.3 square off | 92% | 33% |
 
-Do lance até a confirmação: de 3,3 s para 2,4 s. Com leitura lenta (940 ms), ainda há erros quando
-há roque grande com a mão na frente.
+From move to confirmation: from 3.3 s to 2.4 s. With slow reading (940 ms), there are still errors
+when there is a queenside castle with a hand in the way.
 
-## Itens novos: lado, bipes, motor e mão
+## New items: side, beeps, engine and hand
 
-Pedidos das 16:17, publicados em `/treinador-teste/` às 16:51 (V1.7)
-([PR 23](https://github.com/zeuszcaio/xadrez-quest/pull/23), com
+Requested at 16:17, published at `/treinador-teste/` at 16:51 (V1.7)
+([PR 23](https://github.com/zeuszcaio/xadrez-quest/pull/23), with
 [18](https://github.com/zeuszcaio/xadrez-quest/pull/18),
 [19](https://github.com/zeuszcaio/xadrez-quest/pull/19),
-[21](https://github.com/zeuszcaio/xadrez-quest/pull/21) e
-[22](https://github.com/zeuszcaio/xadrez-quest/pull/22)). `/treinador/` não mudou.
-O teste seguinte no óculos tratou do ângulo de visão (abaixo); estes itens ainda não têm resultado
-confirmado.
+[21](https://github.com/zeuszcaio/xadrez-quest/pull/21) and
+[22](https://github.com/zeuszcaio/xadrez-quest/pull/22)). `/treinador/` did not change.
+The next headset test was about the viewing angle (below); these items have no confirmed result yet.
 
-- Dica só para o lado escolhido, com o motor parado na vez do adversário.
-- Bipes diferentes para lance confirmado e sequência perdida, com opção de desligar.
-- FEN no painel, tempo e profundidade do motor no relatório.
-- Cálculo do motor de 0,8 s para 1,5 s.
-- Mão como prioridade: a imagem indica por quais casas a mão passou, e o lance ainda precisa bater
-  com as regras. As 64 casas continuam conferidas.
+- Hints only for the chosen side, with the engine stopped on the opponent's turn.
+- Different beeps for a confirmed move and a lost sequence, which can be turned off.
+- FEN on the panel; engine time and depth in the report.
+- Engine thinking time from 0.8 s to 1.5 s.
+- Hand as a priority: the image shows which squares the hand passed over, and the move still has to
+  fit the rules. All 64 squares are still checked.
 
-**Por que o motor parecia fraco:** não foi achado defeito. Ele roda sem limite de nível, o FEN leva
-vez, roque e en passant, e dica de posição antiga é descartada. A causa provável, **não
-confirmada**, é a posição do app diferente da do tabuleiro (um lance lido errado ou a vez trocada).
-A profundidade no óculos ainda não foi medida.
+**Why the engine seemed weak:** no defect was found. It runs with no level limit, the FEN carries the
+turn, castling and en passant, and hints from an old position are discarded. The likely cause, **not
+confirmed**, is that the app's position differs from the real board (a move read wrong or the turn
+swapped). Depth on the headset has not been measured yet.
 
-**Ficou de fora:** seguir a mão do próprio jogador pelo rastreamento de mãos do WebXR. A detecção
-pela imagem cobre a passagem de qualquer mão.
+**Left out:** following the player's own hand with WebXR hand tracking. Detection from the image
+covers any hand passing over.
 
-**Simulado:**
+**Simulated:**
 
-- Da mão sair até o lance entrar: cerca de 0,8 s com a mão como guia e 0,93 s sem (2 rodadas de 8
-  lances, mão desenhada, nenhum lance errado nos dois casos).
-- Profundidade do motor de 20 a 23 com 1,5 s, no computador.
-- 98 testes passam.
+- From the hand leaving to the move being registered: about 0.8 s with the hand as a guide and 0.93 s
+  without (2 rounds of 8 moves, drawn hand, no wrong move in either case).
+- Engine depth of 20 to 23 with 1.5 s, on a computer.
+- 98 tests pass.
 
-## Bateria de lances simulados
+## Simulated move test set
 
-4 partidas, 56 lances (capturas, roques, en passant, promoção), passando pela visão, pelo modelo e
-pelo xadrez reais. Os scripts dessa bateria ainda não estão no repositório.
+4 games, 56 moves (captures, castling, en passant, promotion), going through the real vision, model
+and chess modules. The scripts for this set are not in the repository yet.
 
-| Versão | Câmera parada | Câmera mudando | Lances errados |
+| Version | Still camera | Moving camera | Wrong moves |
 |---|---|---|---|
 | `/partida/` | 56 | 49 | 0 |
 | `/treinador/` | 56 | 51 | 0 |
-| `main` com os PRs 25 e 26 | 56 | 52 | 0 |
-| O mesmo, com peça branca pálida | 54 | 52 | 0 |
+| `main` with PRs 25 and 26 | 56 | 52 | 0 |
+| The same, with pale white pieces | 54 | 52 | 0 |
 
-Ela não testa mão sobre o tabuleiro, borrão de movimento, a página nem o AR.
+It does not test a hand over the board, motion blur, the page or AR.
 
-## Leitura vista de ângulo
+## Reading from an angle
 
-**No óculos (18:13, `/treinador-teste/`):** fora da visão de frente o app errava, principalmente
-peça branca em casa clara. Meta pedida: pelo menos 20° para cada lado da posição de calibração (30°
-se custar pouco), também olhando mais de cima ou mais baixo, sem piorar de frente.
+**Headset (18:13, `/treinador-teste/`):** when not looking from the front the app made mistakes,
+mostly with white pieces on light squares. Requested goal: at least 20° to each side of the
+calibration position (30° if it does not cost much), also looking from higher or lower, without
+getting worse from the front.
 
-**Causa.** O erro de cor não se repetiu com o contorno certo: quase nenhum até 30° para os lados (até 0,4
-casa errada por leitura na simulação) e nenhum nas fotos reais a 32°. Visto de lado, o contorno achado na imagem escorregava uma
-fileira para a moldura do tabuleiro, e as casas eram lidas no lugar errado. É a causa mais provável
-do que se viu no óculos, **ainda não confirmada** lá.
+**Cause.** The color error did not repeat with a correct outline: almost none up to 30° to the sides
+(up to 0.4 wrong square per reading in simulation) and none on the real photos at 32°. Seen from the
+side, the outline found in the image slipped by one rank onto the board's border, and the squares were
+read in the wrong place. It is the most likely cause of what was seen on the headset, **not yet
+confirmed** there.
 
-- [PR 24](https://github.com/zeuszcaio/xadrez-quest/pull/24), publicado às 18:31 (V1.8): ângulo de visão no
-  relatório e botão **Salvar diagnóstico** (recorte do tabuleiro, contorno e as 64 leituras; nada é
-  enviado sozinho). Nenhum diagnóstico do óculos foi analisado ainda.
-- [PR 26](https://github.com/zeuszcaio/xadrez-quest/pull/26), publicado às 19:35 (V1.9): cada fileira de
-  fora precisa ter casas inequívocas, o que impede o contorno de escorregar para a moldura.
-- [PR 25](https://github.com/zeuszcaio/xadrez-quest/pull/25), publicado às 19:47 (V1.10): leitura de cor
-  retreinada para contorno torto, olhar mais baixo e peça branca pálida. A primeira tentativa foi
-  barrada na revisão por piorar com branca pálida (42 de 56 lances, contra 51).
+- [PR 24](https://github.com/zeuszcaio/xadrez-quest/pull/24), published at 18:31 (V1.8): viewing angle
+  in the report and a **"Salvar diagnóstico"** (save diagnostics) button (board crop, outline and the
+  64 readings; nothing is sent automatically). No diagnostics from the headset have been analyzed yet.
+- [PR 26](https://github.com/zeuszcaio/xadrez-quest/pull/26), published at 19:35 (V1.9): each outer
+  rank must have unambiguous squares, which stops the outline from slipping onto the border.
+- [PR 25](https://github.com/zeuszcaio/xadrez-quest/pull/25), published at 19:47 (V2.0): color reading
+  retrained for a crooked outline, a lower view and pale white pieces. The first attempt was rejected
+  in review for getting worse with pale white (42 of 56 moves, against 51).
 
-**Simulado, calibrando só de frente, casas erradas por leitura:**
+**Simulated, calibrating only from the front, wrong squares per reading:**
 
-| Olhar | Resultado |
+| View | Result |
 |---|---|
-| 10°, 20° e 30° para um lado, só com o PR 26 | de 6,6, 4,0 e 2,1 para 0,1 ou menos |
-| 30° mais baixo, só com o PR 25 | de cerca de 7 para 3 |
+| 10°, 20° and 30° to one side, PR 26 only | from 6.6, 4.0 and 2.1 to 0.1 or less |
+| 30° lower, PR 25 only | from about 7 to 3 |
 
-**Limite com tudo junto (simulado):** 30° para cada lado; 10° mais baixo funciona bem; 20° mais baixo
-erra cerca de 0,8; 30° mais baixo falha; 30° mais alto, com reflexo, erra até 2,9. A meta de 20° na
-inclinação para baixo ainda não foi atingida por inteiro. 104 testes passam.
+**Limit with everything together (simulated):** 30° to each side; 10° lower works well; 20° lower
+gets about 0.8 wrong; 30° lower fails; 30° higher, with glare, gets up to 2.9 wrong. The 20° goal for
+looking lower is not fully met yet. 104 tests pass.
 
-## Ainda sem teste ou pendente
+## Not yet tested or pending
 
-- Seta na casa certa no óculos, inclusive depois de levantar e voltar.
-- Correções do contorno, lances rápidos e itens novos no óculos.
-- A leitura vista de ângulo no óculos, depois dos PRs 25 e 26.
-- A detecção da mão com uma mão de verdade.
-- Modo avião no óculos (suposto funcionando por enquanto; conferir na fase 4).
-- Aquecimento do óculos.
-- Marcadores impressos.
-- Outras luzes, outro tabuleiro e outras peças.
-- A ponta de um dedo sobre 1 ou 2 casas não é reconhecida como mão.
-- O cache offline de `src/pwa/` e a página de licenças ainda não estão ligados à página (ver
+- Arrow on the right square on the headset, including after standing up and coming back.
+- Outline fixes, fast moves and new items on the headset.
+- Reading from an angle on the headset, after PRs 25 and 26.
+- Hand detection with a real hand.
+- Airplane mode on the headset (assumed to work for now; to be checked in phase 4).
+- Headset heating.
+- Printed markers.
+- Other lighting, another board and other pieces.
+- A fingertip over 1 or 2 squares is not recognized as a hand.
+- The offline cache in `src/pwa/` and the licenses page are not connected to the page yet (see
   [offline.md](offline.md)).
 
-## Outras decisões
+## Other decisions
 
-- **Repositório público**, para publicar de graça no GitHub Pages, com aprovação do autor antes.
-- **GPL-3.0**, porque o projeto distribui o Stockfish (ver [licencas.md](licencas.md)).
-- **Dados sintéticos próprios.** O ChessReD proíbe uso comercial e não foi usado no treino.
-- **Cada etapa em uma pasta nova**, para sempre haver uma versão anterior funcionando.
-- **Módulos separados com [interfaces](interfaces.md) combinadas** e revisão antes de cada merge.
+- **Public repository**, to publish for free on GitHub Pages, approved by the author beforehand.
+- **GPL-3.0**, because the project distributes Stockfish (see [licencas.md](licencas.md)).
+- **Our own synthetic data.** ChessReD forbids commercial use and was not used in training.
+- **Each stage in a new folder**, so there is always a previous working version.
+- **Separate modules with agreed [interfaces](interfaces.md)** and review before each merge.
