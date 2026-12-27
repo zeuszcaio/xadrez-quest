@@ -1,4 +1,4 @@
-// Página do treinador: liga câmera, Visão, Modelo e Xadrez e repassa as mensagens.
+// Trainer page: connects camera, Vision, Model and Chess and passes the messages along.
 import { Camera } from '../../camera.js';
 import { createChess } from '../chess/index.js';
 import { createCameraPanel } from './camera-panel.js';
@@ -20,11 +20,11 @@ const sound = createSound();
 let chessVersion = 0;
 let cameraVersion = 0;
 const chessCanvas = $('xadrez');
-let position = null;   // última Position do Xadrez
-let reference = null;  // última Position confirmada, repassada ao Modelo
-let hint = null;       // MoveHint em vigor, para a seta sobre o tabuleiro
-let hintPositionId = 0; // dicas mais antigas que o último positionId visto são ignoradas
-let calibrating = true; // até a primeira leitura de uma partida nova
+let position = null;   // last Position from Chess
+let reference = null;  // last confirmed Position, passed on to the Model
+let hint = null;       // MoveHint in effect, for the arrow over the board
+let hintPositionId = 0; // hints older than the last positionId seen are ignored
+let calibrating = true; // until the first reading of a new game
 let pipeline = null;
 const chess = createChess({
   canvas: chessCanvas,
@@ -45,13 +45,13 @@ const chess = createChess({
     if (problem) diagnostic.problem(problem, { fen: message.fen, history: message.history });
     $('baixar').hidden = !diagnostic.ready;
     sound.position(message);
-    // Lance inválido: a seta vermelha sobre o tabuleiro mostra para onde a peça volta.
+    // Invalid move: the red arrow over the board shows where the piece goes back to.
     if (message.invalid) hint = { from: message.invalid.to, to: message.invalid.from, invalid: true };
-    // No início a partida só vira "confirmed" depois de vista, e o Modelo só lê depois de
-    // calibrar: a posição inicial conhecida vai como confirmada (interfaces v4.1, startGame).
+    // At the start the game only becomes "confirmed" after being seen, and the Model only reads after
+    // calibrating: the known initial position is sent as confirmed (interfaces v4.1, startGame).
     const start = !message.history.length;
     if (!start && message.status !== 'confirmed') return;
-    // Repetir a mesma posição faria o Modelo recalibrar à toa.
+    // Repeating the same position would make the Model recalibrate for nothing.
     if (reference && reference.fen === message.fen && reference.history.length === message.history.length) return;
     if (start) calibrating = true;
     reference = { ...message, status: 'confirmed' };
@@ -60,11 +60,11 @@ const chess = createChess({
 });
 
 let session = null;
-let quad = null;       // cantos atuais, em pixels do quadro
+let quad = null;       // current corners, in frame pixels
 let oriented = false;
-let confirmSide = false; // lado das brancas descoberto pela leitura: falta o usuário confirmar
+let confirmSide = false; // white's side found by the reading: the user still has to confirm
 let lastFrameId = 0;
-let seen = null; // último quadro em que o tabuleiro apareceu: { quad, oriented, frameId }
+let seen = null; // last frame where the board appeared: { quad, oriented, frameId }
 let paused = false;
 let stable = true;
 let modelStatus = 'carregando';
@@ -89,7 +89,7 @@ function lines() {
             : 'Faça um lance e olhe para o tabuleiro.';
   const ms = readingMs ? ` (${Math.round(readingMs.preprocess + readingMs.inference)} ms por leitura)` : '';
   return [
-    // Antes de haver calibração, o motivo de os 4 toques terem sido recusados aparece aqui.
+    // Before there is a calibration, the reason the 4 taps were refused appears here.
     session?.board.message() || first,
     `Leitura de cor: ${modelStatus}${ms}.`,
     `Câmera: ${camera.width}×${camera.height}, ${camera.fps.toFixed(0)} FPS`,
@@ -98,7 +98,7 @@ function lines() {
 
 const invalidLine = ({ from, to, wrongTurn }) => `${wrongTurn ? 'Peça de quem não é a vez' : 'Lance inválido'}: volte a peça de ${to} para ${from}.`;
 
-// Com o tabuleiro calibrado no AR não há mais lado a perguntar nem cabeça parada a pedir.
+// With the board calibrated in AR there is no side to ask for nor still head to request.
 function calibratedLines() {
   const marking = session?.board.message();
   if (marking) return [marking];
@@ -152,8 +152,8 @@ function setWhiteSide(frameId, whiteEdge) {
   if (reference) pipeline.position(reference);
 }
 
-// Para escolher ou confirmar o lado não é preciso estar olhando para o tabuleiro: se ele
-// saiu da imagem, o painel mostra o último quadro em que apareceu.
+// To choose or confirm the side you do not need to be looking at the board: if it
+// left the image, the panel shows the last frame where it appeared.
 function panelState() {
   const text = lines();
   if (tracking.calibrated || session?.board.marking) return { quad, oriented, lines: text };
@@ -181,10 +181,10 @@ const cameraPanel = createCameraPanel({
     oriented = true;
     paused = false;
     pipeline.command(command('setCorners', { frameId, corners }));
-    if (reference) pipeline.position(reference); // cantos novos: a referência é alinhada de novo
+    if (reference) pipeline.position(reference); // new corners: the reference is aligned again
   },
   onWhiteSide(whiteEdge) {
-    confirmSide = false; // tocado pelo próprio usuário
+    confirmSide = false; // tapped by the user
     setWhiteSide(seen?.frameId ?? lastFrameId, whiteEdge);
   },
 });
@@ -224,7 +224,7 @@ async function onButton(id) {
   if (id === 'pause') paused = !paused;
   if (id === 'confirm') confirmSide = false;
   if (id === 'flip') {
-    // Com o tabuleiro orientado, o lado 0 (a8-h8) é o oposto ao das brancas.
+    // With the board oriented, side 0 (a8-h8) is the one opposite to white's.
     setWhiteSide(lastFrameId, 0);
     confirmSide = false;
   }
@@ -242,7 +242,7 @@ async function openCamera() {
   const [width, height] = $('resolucao').value.split('x').map(Number);
   try {
     note = '';
-    forgetCorners(); // cantos são de um quadro de outro tamanho ou câmera
+    forgetCorners(); // corners are from a frame of another size or camera
     await camera.open({ width, height });
     const passthrough = Camera.pickPassthrough(await Camera.list());
     if (passthrough && camera.track.getSettings().deviceId !== passthrough.deviceId) {
@@ -254,9 +254,9 @@ async function openCamera() {
       prior: (...frame) => tracking.frame(...frame),
       onCorners(raw) {
         timing.corners(raw, performance.now());
-        if (!window.semMao) chess.handle(raw); // só o campo `hand`: prioridade das casas
+        if (!window.semMao) chess.handle(raw); // only the `hand` field: square priority
         const message = tracking.calibrated ? tracking.corners(raw) : raw;
-        // Calibrado não há lado a confirmar (a calibração salva pode chegar depois da sugestão).
+        // Once calibrated there is no side to confirm (the saved calibration may arrive after the suggestion).
         if (tracking.calibrated) confirmSide = false;
         lastFrameId = message.frameId;
         angles.corners(message);
@@ -267,7 +267,7 @@ async function openCamera() {
         if (quad) seen = { quad, oriented, frameId: lastFrameId };
         return message;
       },
-      // O Modelo descobriu o lado pelas cores. No começo pede confirmação; no meio do jogo aplica.
+      // The Model found the side from the colors. At the start it asks for confirmation; mid-game it applies it.
       onWhiteSide({ frameId, whiteEdge }) {
         if (tracking.calibrated) return tracking.setSide(frameId, whiteEdge);
         if (oriented || session?.board.marking) return;

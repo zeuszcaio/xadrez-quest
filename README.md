@@ -11,7 +11,7 @@ The full history, with the decisions and the result of each test, is in
 
 | Version | Link | What it is | Tested on the headset |
 |---|---|---|---|
-| V2.0 | [/treinador-teste/](https://zeuszcaio.github.io/xadrez-quest/treinador-teste/) | Fixes and new items (side, beeps, hand as a guide, angle) | Yes, it failed when not viewed from the front; the fix has not been tested yet |
+| V2.1 | [/treinador-teste/](https://zeuszcaio.github.io/xadrez-quest/treinador-teste/) | Fixes and new items (side, beeps, hand as a guide, angle, invalid-move warning) | Yes, it failed when not viewed from the front; the fix has not been tested yet |
 | V1.4 | [/treinador/](https://zeuszcaio.github.io/xadrez-quest/treinador/) | Calibration, arrow and history | Yes, with problems in the outline and fast moves |
 | V1.2 | [/partida/](https://zeuszcaio.github.io/xadrez-quest/partida/) | First game, from the image only, with a diagram | Yes, moves recognized well |
 | V1.3 | [/etapa1/](https://zeuszcaio.github.io/xadrez-quest/etapa1/) | Panel adjustments | No |

@@ -1,5 +1,5 @@
-// Ponto de entrada do módulo Xadrez: entram BoardReading e UserCommand;
-// saem Position, MoveHint, ClearHint e o desenho do painel.
+// Entry point of the Chess module: takes BoardReading and UserCommand;
+// outputs Position, MoveHint, ClearHint and the panel drawing.
 import { Tracker } from './tracker.js';
 import { GameTracker } from './game.js';
 import { ENGINE_URL, Engine } from './engine.js';
@@ -12,7 +12,7 @@ export { PANEL_WIDTH, PANEL_HEIGHT, ENGINE_URL };
 export const SAVE_KEY = 'xadrez-quest:partida';
 export const SIDE_KEY = 'xadrez-quest:lado';
 
-// O acesso ao localStorage pode lançar erro (cookies bloqueados); no Node ele não existe.
+// Accessing localStorage may throw (cookies blocked); in Node it does not exist.
 function defaultStorage() {
   try {
     return globalThis.window?.localStorage ?? null;
@@ -25,13 +25,13 @@ function defaultStorage() {
  * @param {object} [options]
  * @param {(message: import('./types.js').Position|import('./types.js').MoveHint|
  *          import('./types.js').ClearHint) => void} [options.onMessage]
- * @param {HTMLCanvasElement|OffscreenCanvas} [options.canvas] onde o painel é desenhado
- * @param {() => void} [options.onDraw] o canvas mudou (ex.: texture.needsUpdate = true)
+ * @param {HTMLCanvasElement|OffscreenCanvas} [options.canvas] where the panel is drawn
+ * @param {() => void} [options.onDraw] the canvas changed (e.g. texture.needsUpdate = true)
  * @param {Engine} [options.engine]
- * @param {number} [options.movetime] tempo de cálculo por posição, em ms
- * @param {"game"|"free"} [options.mode] partida (cores e lances legais) ou leitura por tipo de peça
- * @param {Storage|null} [options.storage] onde a partida é salva (padrão: localStorage; null = não salvar)
- * @param {object} [options.tracker] ajustes da confirmação (ver game.js e tracker.js)
+ * @param {number} [options.movetime] calculation time per position, in ms
+ * @param {"game"|"free"} [options.mode] game (colors and legal moves) or reading by piece type
+ * @param {Storage|null} [options.storage] where the game is saved (default: localStorage; null = do not save)
+ * @param {object} [options.tracker] confirmation tuning (see game.js and tracker.js)
  */
 export function createChess({ onMessage, canvas, onDraw, engine, movetime = 1500, mode = 'game', side = 'w', tracker, storage = defaultStorage() } = {}) {
   engine ??= new Engine();
@@ -45,16 +45,16 @@ export function createChess({ onMessage, canvas, onDraw, engine, movetime = 1500
   let note = '';
   let selected = null;
   let flipped = false;
-  let mySide = side; // só na vez deste lado há dica
+  let mySide = side; // there is a hint only on this side's turn
   try {
     const saved = storage?.getItem(SIDE_KEY);
     if (saved === 'w' || saved === 'b') mySide = saved;
-  } catch { /* armazenamento bloqueado: vale o padrão */ }
+  } catch { /* storage blocked: the default applies */ }
   let key = '';
-  let confirmNew = false; // "Nova partida" apaga a salva: pede um segundo toque
+  let confirmNew = false; // "Nova partida" (new game) deletes the saved one: asks for a second tap
   let stored = '';
 
-  // A partida salva como está agora; `orientation` é o lado de baixo do diagrama.
+  // The saved game as it is now; `orientation` is the bottom side of the diagram.
   const snapshot = () => (mode === 'game'
     ? JSON.stringify({ ...state.save(), orientation: flipped ? 'black' : 'white' }) : '');
 
@@ -65,10 +65,10 @@ export function createChess({ onMessage, canvas, onDraw, engine, movetime = 1500
     stored = data;
     try {
       storage?.setItem(SAVE_KEY, data);
-    } catch { /* armazenamento cheio ou bloqueado: a partida segue sem salvar */ }
+    } catch { /* storage full or blocked: the game goes on without saving */ }
   }
 
-  // Retoma a partida salva, se houver uma que este código entenda.
+  // Resumes the saved game, if there is one this code understands.
   function load() {
     if (mode !== 'game') return false;
     let saved;
@@ -83,7 +83,7 @@ export function createChess({ onMessage, canvas, onDraw, engine, movetime = 1500
     return true;
   }
 
-  // Emite uma Position nova quando algo mudou: apaga a dica, para o motor e só então recalcula.
+  // Emits a new Position when something changed: clears the hint, stops the engine and only then recalculates.
   function update() {
     const next = state.state();
     const nextKey = [next.fen, next.turn, next.problem, next.uncertain, next.corrected, next.history, next.options, next.lost, next.invalid?.from, next.invalid?.to].join('|');
@@ -96,14 +96,14 @@ export function createChess({ onMessage, canvas, onDraw, engine, movetime = 1500
       String(position.history) !== String(next.history);
     key = nextKey;
     position = next;
-    // Só mudou a lista de casas em dúvida ou corrigidas: a dica em cálculo continua valendo.
+    // Only the list of doubtful or corrected squares changed: the hint being calculated still holds.
     if (!changedPosition) {
       send(positionMessage());
       draw();
       return;
     }
     positionId++;
-    if (positionId > 1) persist(); // a primeira é a de abertura: não sobrescreve o que há salvo
+    if (positionId > 1) persist(); // the first one is the opening one: it does not overwrite what is saved
     engine.cancel();
     hint = null;
     const over = !next.problem && next.turn ? gameOver(next.fen) : null;
@@ -147,7 +147,7 @@ export function createChess({ onMessage, canvas, onDraw, engine, movetime = 1500
     });
   }
 
-  // O que o painel precisa saber para desenhar e para achar o que foi tocado.
+  // What the panel needs to know to draw and to find what was tapped.
   function view() {
     const playing = mode === 'game';
     const targets = playing && selected ? destinations(position.fen, selected) : [];
@@ -174,7 +174,7 @@ export function createChess({ onMessage, canvas, onDraw, engine, movetime = 1500
         const next = new GameTracker(tracker);
         const reason = command.fen ? next.start(command.fen) : null;
         if (reason) { note = reason; draw(); return; }
-        // As leituras continuam valendo: o tabuleiro à frente é o mesmo.
+        // The readings still hold: the board in front is the same.
         next.lastT = state.lastT;
         state = next;
         mode = 'game';
@@ -204,7 +204,7 @@ export function createChess({ onMessage, canvas, onDraw, engine, movetime = 1500
         mySide = command.side;
         try {
           storage?.setItem(SIDE_KEY, mySide);
-        } catch { /* sem armazenamento: vale até recarregar */ }
+        } catch { /* no storage: it holds until reload */ }
         key = '';
         position = null;
         break;
@@ -219,7 +219,7 @@ export function createChess({ onMessage, canvas, onDraw, engine, movetime = 1500
       case 'clearPiece': if (game) return; state.clearPiece(command.square); break;
       case 'setCastling': state.setCastling(command.castling); break;
       case 'setEnPassant': state.setEnPassant(command.square); break;
-      default: return; // comando de outro módulo
+      default: return; // command of another module
     }
     update();
   }
@@ -267,13 +267,13 @@ export function createChess({ onMessage, canvas, onDraw, engine, movetime = 1500
   update();
 
   return {
-    /** Aceita BoardReading e UserCommand; ignora o resto. */
+    /** Accepts BoardReading and UserCommand; ignores the rest. */
     handle(message) {
       if (message?.type === 'command') run(message);
       else if (message?.type === 'boardCorners' && mode === 'game') state.hand(message.hand);
       else if (message?.type === 'boardReading' && state.push(message)) update();
     },
-    /** Clique ou raio do controle, em pixels do painel. Devolve true se acertou algo. */
+    /** Click or controller ray, in panel pixels. Returns true if it hit something. */
     select(x, y) {
       const hit = hitTest(x, y, view());
       if (!hit) return false;
@@ -281,7 +281,7 @@ export function createChess({ onMessage, canvas, onDraw, engine, movetime = 1500
       draw();
       return true;
     },
-    /** Nova partida: esquece leituras, correções e vez. */
+    /** New game: forgets readings, corrections and turn. */
     reset() {
       if (mode === 'game') command('startGame');
       else {

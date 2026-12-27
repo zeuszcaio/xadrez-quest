@@ -1,4 +1,4 @@
-// Lance impossível: aviso de "lance inválido" nas duas casas, sem virar sequência perdida.
+// Impossible move: "invalid move" warning on both squares, without becoming a lost sequence.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -25,12 +25,12 @@ function table() {
   return { game, see };
 }
 
-// Peão de e2 para e5: três casas de uma vez.
+// Pawn from e2 to e5: three squares at once.
 const E2_E5 = 'rnbqkbnr/pppppppp/8/4P3/8/8/PPPP1PPP/RNBQKBNR';
 
 test('peça numa casa onde não pode ir: avisa, e o jogo segue quando ela volta', () => {
   const { game, see } = table();
-  let state = see(E2_E5, 30); // bem além do tempo de "perdi a sequência"
+  let state = see(E2_E5, 30); // well beyond the "lost the sequence" time
   assert.deepEqual(state.invalid, { from: 'e2', to: 'e5', wrongTurn: false });
   assert.equal(state.lost, false);
   assert.match(state.reason, /Lance inválido: volte a peça de e5 para e2/);

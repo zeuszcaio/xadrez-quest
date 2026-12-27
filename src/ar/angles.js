@@ -1,5 +1,5 @@
-// De que ângulo cada leitura foi feita e o que deu errado em cada ângulo, para o relatório
-// copiável. A referência é o ângulo em que as cores foram calibradas. Sem dependência do navegador.
+// From which angle each reading was made and what went wrong at each angle, for the copyable
+// report. The reference is the angle at which the colors were calibrated. No browser dependency.
 const STORAGE = 'xq-visada';
 const BANDS = [[10, 'até 10°'], [20, '10° a 20°'], [30, '20° a 30°'], [Infinity, 'mais de 30°']];
 const KEEP = 40;
@@ -9,7 +9,7 @@ const signed = (deg) => `${deg >= 0 ? '+' : ''}${Math.round(deg)}°`;
 
 export function createAngles(storage = globalThis.localStorage) {
   let reference = null;
-  try { reference = JSON.parse(storage?.getItem(STORAGE)) ?? null; } catch { /* salvo ilegível */ }
+  try { reference = JSON.parse(storage?.getItem(STORAGE)) ?? null; } catch { /* saved data unreadable */ }
   const frames = new Map(); // frameId -> view
   const bands = BANDS.map(() => ({ readings: 0, moves: 0, problems: 0 }));
   const events = [];
@@ -33,14 +33,14 @@ export function createAngles(storage = globalThis.localStorage) {
   return {
     get reference() { return reference; },
 
-    /** BoardCorners já passado pelo acompanhamento, com `view` quando calibrado no AR. */
+    /** BoardCorners already passed through tracking, with `view` when calibrated in AR. */
     corners(message) {
       if (!message.view) return;
       frames.set(message.frameId, message.view);
       if (frames.size > 30) frames.delete(frames.keys().next().value);
     },
 
-    /** BoardReading aceito. `calibrating`: é a leitura que ensina as cores. */
+    /** Accepted BoardReading. `calibrating`: it is the reading that teaches the colors. */
     reading(message, calibrating, now) {
       start ??= now;
       current = frames.get(message.frameId) ?? null;
@@ -52,7 +52,7 @@ export function createAngles(storage = globalThis.localStorage) {
       band(current).readings++;
     },
 
-    /** Position do modo partida: anota lances e problemas no ângulo da última leitura. */
+    /** Game mode Position: notes moves and problems at the angle of the last reading. */
     position(message, now) {
       start ??= now;
       const next = {

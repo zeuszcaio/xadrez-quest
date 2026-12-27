@@ -1,13 +1,13 @@
-// Bipes: um curto e agudo quando um lance é confirmado, dois graves quando a sequência se perde,
-// três iguais no lance inválido.
+// Beeps: a short high one when a move is confirmed, two low ones when the sequence is lost,
+// three equal ones on an invalid move.
 const KEY = 'xq-som';
 
 export function createSound(storage = globalThis.localStorage) {
   let context = null;
   let enabled = storage?.getItem(KEY) !== 'desligado';
-  let plies = null; // lances da última posição vista; null = ainda nenhuma
+  let plies = null; // moves of the last position seen; null = none yet
   let lost = false;
-  let invalid = null; // lance inválido em aviso, para tocar uma vez só
+  let invalid = null; // invalid move being warned, to play only once
 
   function tone(frequency, start, length) {
     const at = context.currentTime + start;
@@ -31,7 +31,7 @@ export function createSound(storage = globalThis.localStorage) {
 
   return {
     get enabled() { return enabled; },
-    /** Chamar num toque ou clique do usuário: o navegador só libera o áudio assim. */
+    /** Call on a tap or click by the user: the browser only unlocks audio that way. */
     unlock() {
       const Audio = globalThis.AudioContext;
       if (!context && Audio) context = new Audio();
@@ -42,7 +42,7 @@ export function createSound(storage = globalThis.localStorage) {
       storage?.setItem(KEY, enabled ? 'ligado' : 'desligado');
       play('move');
     },
-    /** Position do modo partida. Devolve o som que tocaria: 'move', 'lost', 'invalid' ou null. */
+    /** Game mode Position. Returns the sound it would play: 'move', 'lost', 'invalid' or null. */
     position(message) {
       const count = message.history.length;
       const wrong = message.invalid ? message.invalid.from + message.invalid.to : null;

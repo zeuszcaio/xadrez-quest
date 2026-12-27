@@ -1,13 +1,13 @@
-// Melhor lance desenhado sobre o tabuleiro real: casa de origem, casa de destino e uma seta.
-// Fica no referencial da âncora, um pouco acima do tabuleiro, e translúcido para as peças
-// continuarem visíveis (no AR as peças reais não escondem o que é desenhado).
+// Best move drawn over the real board: origin square, destination square and an arrow.
+// It stays in the anchor frame, a little above the board, and translucent so the pieces
+// remain visible (in AR the real pieces do not hide what is drawn).
 import * as THREE from '../../vendor/three.module.js';
 import { boardCorners3D, squarePoint } from './calibration.js';
 
 const FROM = 0x4a9eff;
 const TO = 0x3ddc84;
-const WRONG = 0xff3b30; // lance inválido: casas e seta de volta em vermelho
-const LIFT = 0.004; // metros acima do tabuleiro, para não brigar com a superfície
+const WRONG = 0xff3b30; // invalid move: squares and return arrow in red
+const LIFT = 0.004; // meters above the board, so as not to fight with the surface
 
 function flat(color, opacity, points, order) {
   const geometry = new THREE.BufferGeometry();
@@ -46,7 +46,7 @@ export function createHintArrow(scene) {
       const f = file(square), r = rank(square);
       fill(mesh, [[0, 0], [1, 0], [1, 1], [0, 1]].map(([x, y]) => squarePoint(corners, f + x, r + y)), [0, 1, 2, 0, 2, 3]);
     }
-    // Seta em unidades de casa, do centro da origem ao centro do destino.
+    // Arrow in square units, from the center of the origin to the center of the destination.
     const a = [file(hint.from) + 0.5, rank(hint.from) + 0.5];
     const b = [file(hint.to) + 0.5, rank(hint.to) + 0.5];
     const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -60,7 +60,7 @@ export function createHintArrow(scene) {
   }
 
   return {
-    /** `board` em null ou sem `hint` esconde tudo. */
+    /** `board` null or no `hint` hides everything. */
     update(board, hint, matrix) {
       group.visible = !!(board && hint);
       if (!group.visible) return;

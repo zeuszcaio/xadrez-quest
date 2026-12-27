@@ -1,7 +1,7 @@
 # Project history
 
-From the first request to the version under test. All the work up to V2.0 was done on 2026-12-26,
-and times are in Brasília time (UTC-3).
+From the first request to the version under test. All the work up to V2.0 was done on 2026-12-26
+and V2.1 on 2026-12-27, and times are in Brasília time (UTC-3).
 
 Each result says **where it was measured**:
 
@@ -30,7 +30,7 @@ coming back.
 Each publication to the site has a number, in order. The addresses did not change. A new publication
 at the same address replaces the previous one.
 
-| Version | Published 2026-12-26 | Address | What it brought |
+| Version | Published (2026-12-26 unless noted) | Address | What it brought |
 |---|---|---|---|
 | V1.0 | 11:24 | `/` | Feasibility test (phase 1) |
 | V1.1 | 11:50 | `/` | 1728×1728 resolution option in the test |
@@ -43,6 +43,7 @@ at the same address replaces the previous one.
 | V1.8 | 18:31 | `/treinador-teste/` | Viewing angle in the report and "Salvar diagnóstico" (save diagnostics) (PR 24) |
 | V1.9 | 19:35 | `/treinador-teste/` | Outline seen from the side (PR 26) |
 | V2.0 | 19:47 | `/treinador-teste/` | Retrained color reading (PR 25) |
+| V2.1 | 2026-12-27, 17:52 | `/treinador-teste/` | "Lance inválido" (invalid move) warning (PR 28) |
 
 ## Phase 1: feasibility
 
@@ -216,6 +217,13 @@ confirmed** there.
 **Limit with everything together (simulated):** 30° to each side; 10° lower works well; 20° lower
 gets about 0.8 wrong; 30° lower fails; 30° higher, with glare, gets up to 2.9 wrong. The 20° goal for
 looking lower is not fully met yet. 104 tests pass.
+
+## Invalid-move warning
+
+[PR 28](https://github.com/zeuszcaio/xadrez-quest/pull/28), published on 2026-12-27 (V2.1): a piece that
+leaves a square and appears on another with no legal move now shows **"Lance inválido"** (invalid move)
+instead of "Perdi a sequência", with red squares on the panel, a red arrow in AR and three beeps. It goes
+away when the piece goes back or a valid move is played. **Tested in simulation; not on the headset.**
 
 ## Not yet tested or pending
 
