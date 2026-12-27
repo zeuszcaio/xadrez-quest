@@ -281,6 +281,7 @@ export class GameTracker {
       board,
       problem: reason ? 'uncertain' : null,
       lost: Boolean(reason) && this.lost,
+      invalid: reason ? this.invalid : null,
       reason,
     };
   }
@@ -307,6 +308,7 @@ export class GameTracker {
     this.problem = null;
     this.choices = [];
     this.lost = false;
+    this.invalid = null;
     this.since = null;
   }
 
@@ -488,6 +490,7 @@ export class GameTracker {
     this.since ??= this.lastT;
     this.choices = [];
     this.lost = false;
+    this.invalid = null;
     this.problem = this.excluded.size
       ? `Volte as peças: ${this.differing.map(squareName).join(', ')}.` : 'Lance em andamento…';
     if (unsure.size > this.options.maxUnsure) return;
@@ -504,6 +507,15 @@ export class GameTracker {
     let sequences = [];
     if (!exact.length && settled && !unsure.size && !covered.size) {
       sequences = this.#sequences(colors);
+      // Três lances que só mudam duas casas seriam uma peça indo e voltando: antes disso,
+      // uma peça fora do lugar é lance inválido.
+      this.invalid = sequences.some((s) => s.ucis.length < 3) ? null : this.#impossible(colors, compared);
+      if (this.invalid) {
+        const { from, to, wrongTurn } = this.invalid;
+        const why = wrongTurn ? `Não é a vez das ${this.turn === 'w' ? 'pretas' : 'brancas'}` : 'Lance inválido';
+        this.problem = `${why}: volte a peça de ${to} para ${from}.`;
+        return;
+      }
       if (sequences.length === 1) return this.#follow(sequences[0]);
     }
 
@@ -521,6 +533,24 @@ export class GameTracker {
     this.lost = true;
     this.choices = sequences.length ? sequences : singles;
     this.problem = `Perdi a sequência. Casas diferentes: ${names}.`;
+  }
+
+  // Uma peça saiu de uma casa e apareceu em outra, e nenhum lance explica: lance inválido, e não
+  // sequência perdida. Lance legal pela metade (rei antes da torre no roque, peão do en passant
+  // ainda no tabuleiro) não conta.
+  #impossible(colors, compared) {
+    if (this.differing.length !== 2) return null;
+    const expected = colorsOf(this.fen);
+    const from = this.differing.find((i) => colors[i] === null && expected[i]);
+    const to = this.differing.find((i) => colors[i] && colors[i] === expected[from]);
+    if (from === undefined || to === undefined) return null;
+    const halfway = compared.some(({ move }) => {
+      const after = colorsOf(move.after);
+      const changed = changedSquares(move);
+      return this.differing.every((i) => changed.includes(i) && after[i] === colors[i]);
+    });
+    if (halfway) return null;
+    return { from: squareName(from), to: squareName(to), wrongTurn: expected[from] !== this.turn };
   }
 
   // O último lance ainda pode estar sendo ajustado: torre antes do rei no roque,

@@ -57,7 +57,8 @@ export function createAngles(storage = globalThis.localStorage) {
       start ??= now;
       const next = {
         plies: message.history.length, lost: Boolean(message.lost),
-        doubt: message.status !== 'confirmed' && !message.lost, corrected: message.corrected?.length ?? 0,
+        doubt: message.status !== 'confirmed' && !message.lost && !message.invalid,
+        invalid: message.invalid ? `${message.invalid.from} → ${message.invalid.to}` : null, corrected: message.corrected?.length ?? 0,
       };
       const old = before;
       before = next;
@@ -72,6 +73,7 @@ export function createAngles(storage = globalThis.localStorage) {
       };
       const squares = message.uncertain?.length ? ` (casas ${message.uncertain.join(' ')})` : '';
       if (next.lost && !old.lost) note(`perdeu a sequência depois de ${next.plies} lances${squares}`);
+      if (next.invalid && next.invalid !== old.invalid) note(`aviso de lance inválido (${next.invalid})`);
       if (next.doubt && !old.doubt) note(`dúvida no lance${message.options?.length ? `: ${message.options.join(' ou ')}` : squares}`);
       if (next.plies < old.plies) note(`lance desfeito (voltou para ${next.plies})`);
       if (next.corrected > old.corrected) note(`casa corrigida à mão (${message.corrected.join(' ')})`);
