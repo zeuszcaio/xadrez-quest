@@ -86,7 +86,7 @@ export function createChess({ onMessage, canvas, onDraw, engine, movetime = 1500
   // Emite uma Position nova quando algo mudou: apaga a dica, para o motor e só então recalcula.
   function update() {
     const next = state.state();
-    const nextKey = [next.fen, next.turn, next.problem, next.uncertain, next.corrected, next.history, next.options, next.lost].join('|');
+    const nextKey = [next.fen, next.turn, next.problem, next.uncertain, next.corrected, next.history, next.options, next.lost, next.invalid?.from, next.invalid?.to].join('|');
     if (nextKey === key) {
       if (next.reason !== position.reason) { position.reason = next.reason; draw(); }
       return;
@@ -122,8 +122,8 @@ export function createChess({ onMessage, canvas, onDraw, engine, movetime = 1500
   }
 
   function positionMessage() {
-    const { t, fen, turn, status, uncertain, corrected, history = [], options = [], choices = [], lost = false } = position;
-    return { type: 'position', positionId, t, fen, turn, status, mode, mySide, history, options, choices, lost, uncertain, corrected };
+    const { t, fen, turn, status, uncertain, corrected, history = [], options = [], choices = [], lost = false, invalid = null } = position;
+    return { type: 'position', positionId, t, fen, turn, status, mode, mySide, history, options, choices, lost, invalid, uncertain, corrected };
   }
 
   function send(message) {
