@@ -70,7 +70,7 @@ test('captura em etapas: a vez some no meio e volta quando o lance fecha', () =>
   const feed = feeder(tracker);
   feed('4k3/8/8/3p4/4P3/8/8/4K3');
   tracker.setTurn('w');
-  feed('4k3/8/8/8/4P3/8/8/4K3'); // peão capturado já retirado
+  feed('4k3/8/8/8/4P3/8/8/4K3'); // captured pawn already removed
   assert.equal(tracker.state().turn, null);
   feed('4k3/8/8/3P4/8/8/8/4K3');
   assert.equal(tracker.state().turn, 'b');
@@ -97,7 +97,7 @@ test('roque, en passant e direitos de roque incompatíveis', () => {
   feed('4k3/8/3P4/8/8/8/8/4K2R'); // exd6 en passant
   assert.equal(tracker.state().turn, 'b');
   feed('3k4/8/3P4/8/8/8/8/4K2R');
-  feed('3k4/8/3P4/8/8/8/8/5RK1'); // roque
+  feed('3k4/8/3P4/8/8/8/8/5RK1'); // castling
   assert.equal(tracker.state().turn, 'b');
 });
 
@@ -130,7 +130,7 @@ test('correção manual vale até a casa mudar', () => {
   const fixed = tracker.state();
   assert.equal(fixed.fen.split(' ')[0], START);
   assert.deepEqual(fixed.corrected, ['g1']);
-  feed('rnbqkbnr/pppppppp/8/8/8/5N2/PPPPPPPP/RNBQKB1R'); // o cavalo saiu de g1
+  feed('rnbqkbnr/pppppppp/8/8/8/5N2/PPPPPPPP/RNBQKB1R'); // the knight left g1
   assert.deepEqual(tracker.state().corrected, []);
 });
 
@@ -167,7 +167,7 @@ test('o toque no painel acha a casa nas duas orientações', () => {
   }
 });
 
-// Motor de mentira: responde só quando mandam parar ou quando o teste pede.
+// Fake engine: only answers when told to stop or when the test asks.
 function fakeWorker() {
   const sent = [];
   const worker = {
@@ -227,7 +227,7 @@ const NF3 = 'rnbqkbnr/pppppppp/8/8/8/5N2/PPPPPPPP/RNBQKB1R';
 test('peças demais para uma partida não chegam ao Stockfish', () => {
   assert.match(illegalReason('rnbqkbnr/pppppppp/8/8/8/4N3/PPPPPPPP/RNBQKBNR w - - 0 1'), /demais/);
   assert.match(illegalReason('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKNNR w - - 0 1'), /demais/);
-  assert.equal(illegalReason('4k3/8/8/8/8/8/PPPPPPP1/QQ2K3 w - - 0 1'), null); // um peão promovido
+  assert.equal(illegalReason('4k3/8/8/8/8/8/PPPPPPP1/QQ2K3 w - - 0 1'), null); // a promoted pawn
 });
 
 test('vez escolhida antes da primeira confirmação volta depois do lance em etapas', () => {
@@ -299,7 +299,7 @@ test('worker que quebra ou emudece é trocado no pedido seguinte', async () => {
   assert.equal(workers.length, 3);
 });
 
-// O Stockfish de verdade, o mesmo arquivo que vai para o óculos, como processo do Node.
+// The real Stockfish, the same file that goes to the headset, as a Node process.
 function nodeStockfish() {
   const child = spawn(process.execPath, [fileURLToPath(ENGINE_URL)]);
   const worker = {

@@ -1,4 +1,4 @@
-// Conversa UCI com o Stockfish, que já roda no próprio Web Worker.
+// UCI conversation with Stockfish, which already runs in its own Web Worker.
 import { describeUci } from './rules.js';
 
 export const ENGINE_URL = new URL('./vendor/stockfish/stockfish-19-lite-single.js', import.meta.url);
@@ -6,7 +6,7 @@ export const ENGINE_URL = new URL('./vendor/stockfish/stockfish-19-lite-single.j
 export class Engine {
   /**
    * @param {() => {postMessage(line:string):void, onmessage:any, onerror?:any, terminate?():void}} [createWorker]
-   * @param {{loadMs?: number, graceMs?: number}} [limits] quanto esperar antes de desistir do worker
+   * @param {{loadMs?: number, graceMs?: number}} [limits] how long to wait before giving up on the worker
    */
   constructor(createWorker = () => new Worker(ENGINE_URL), { loadMs = 30000, graceMs = 5000 } = {}) {
     this.createWorker = createWorker;
@@ -40,7 +40,7 @@ export class Engine {
     this.ready.catch(() => {});
   }
 
-  // Um worker que falhou não volta: o próximo pedido cria outro.
+  // A worker that failed does not come back: the next request creates another.
   #discard() {
     this.worker?.terminate?.();
     this.worker = null;
@@ -63,8 +63,8 @@ export class Engine {
   }
 
   /**
-   * Melhor lance de uma posição legal. Um pedido novo interrompe o anterior,
-   * que então devolve null.
+   * Best move of a legal position. A new request interrupts the previous one,
+   * which then returns null.
    * @returns {Promise<import('./types.js').MoveHint|null>}
    */
   analyze(fen, { movetime = 800 } = {}) {
@@ -110,7 +110,7 @@ export class Engine {
     }
   }
 
-  /** Abandona a análise em andamento. */
+  /** Abandons the analysis in progress. */
   cancel() {
     this.request++;
     if (this.searching) this.worker.postMessage('stop');

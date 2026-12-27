@@ -69,12 +69,12 @@ test('acha o tabuleiro sozinho, e setWhiteSide diz qual canto é o a8', () => {
   const img = render(hidden, [size]);
   const found = loc.locate(1, 0, img);
   assert.equal(found.oriented, false);
-  // o lado h1-a1 (brancas) é o mais perto da câmera
+  // the h1-a1 side (white) is the closest to the camera
   const bottom = [0, 1, 2, 3].reduce((a, k) => {
     const y = (e) => found.corners[e][1] + found.corners[(e + 1) % 4][1];
     return y(k) > y(a) ? k : a;
   }, 0);
-  loc.command({ name: 'setWhiteSide', frameId: 1, whiteEdge: (bottom + 1) % 4 }); // lado errado, a 90°
+  loc.command({ name: 'setWhiteSide', frameId: 1, whiteEdge: (bottom + 1) % 4 }); // wrong side, 90° off
   assert.equal(loc.locate(2, 0, img).oriented, false);
   loc.command({ name: 'setWhiteSide', frameId: 1, whiteEdge: bottom });
   const oriented = loc.locate(3, 0, img);
@@ -84,7 +84,7 @@ test('acha o tabuleiro sozinho, e setWhiteSide diz qual canto é o a8', () => {
 
 test('setWhiteSide gira os cantos e recalibrate esquece o lado', () => {
   const c = ['a8', 'h8', 'h1', 'a1'];
-  assert.deepEqual(orientByWhiteSide(c, 2), c); // o lado h1-a1 é o das brancas
+  assert.deepEqual(orientByWhiteSide(c, 2), c); // the h1-a1 side is white's
   assert.deepEqual(orientByWhiteSide(['h1', 'a1', 'a8', 'h8'], 0), c);
   const loc = createBoardLocator({ layout });
   const img = render(hidden, [size]);
@@ -153,7 +153,7 @@ test('boardPrior sem tabuleiro à vista devolve o previsto, sem leitura se a pre
 
 test('casas fora da imagem entram em occluded', () => {
   const gray = { width: 400, height: 400, data: new Uint8Array(400 * 400) };
-  // tabuleiro de casas de 50 px, com as colunas a e b para fora da borda esquerda
+  // board with 50 px squares, with files a and b beyond the left edge
   for (let y = 0; y < 400; y++) for (let x = 0; x < 400; x++) gray.data[y * 400 + x] = (((x + 100) / 50 | 0) + (y / 50 | 0)) % 2 ? 60 : 200;
   const h = fitH(BOARD_CORNERS, [[-100, 0], [300, 0], [300, 400], [-100, 400]]);
   const { occluded } = createQuality().update(gray, h, 50);
@@ -182,10 +182,10 @@ test('mão guia: over enquanto passa, left uma vez com as casas; peça sozinha n
   const watch = createHandWatch();
   const see = (changed) => watch.update(board(changed), h, []);
   assert.equal(see([]).state, 'none');
-  assert.equal(see([52]).state, 'none'); // uma casa só
+  assert.equal(see([52]).state, 'none'); // a single square
   see([]);
   assert.equal(see([36, 44, 52]).state, 'over');
-  assert.equal(see([]).state, 'over'); // saindo
+  assert.equal(see([]).state, 'over'); // leaving
   assert.equal(see([]).state, 'over');
   const left = see([]);
   assert.deepEqual(left, { state: 'left', squares: ['e4', 'e3', 'e2'] });
@@ -193,7 +193,7 @@ test('mão guia: over enquanto passa, left uma vez com as casas; peça sozinha n
 });
 
 test('moldura clara com filete escuro não vale como nona fileira', () => {
-  // casas de 50 px de (50,50) a (450,450); embaixo, filete escuro no começo de uma moldura clara
+  // 50 px squares from (50,50) to (450,450); below, a dark fillet at the start of a light border
   const gray = { width: 500, height: 520, data: new Uint8Array(500 * 520).fill(150) };
   for (let y = 0; y < 520; y++) for (let x = 0; x < 500; x++) {
     const i = Math.floor(x / 50) - 1, j = Math.floor(y / 50) - 1;
@@ -202,7 +202,7 @@ test('moldura clara com filete escuro não vale como nona fileira', () => {
   }
   const at = (x, y) => fitH(BOARD_CORNERS, [[x, y], [x + 400, y], [x + 400, y + 400], [x, y + 400]]);
   assert.equal(edgeScore(gray, at(50, 50)), 1);
-  // uma fileira abaixo (e uma coluna ao lado, para a8 continuar clara) inclui a moldura
+  // one rank down (and one file aside, so a8 stays light) includes the border
   const shifted = at(100, 100);
   assert.ok(edgeScore(gray, shifted) < 0.75);
 });

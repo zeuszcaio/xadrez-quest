@@ -1,8 +1,8 @@
-// Regras, via chess.js: a posição é jogável? houve um lance? como se escreve em português?
+// Rules, via chess.js: is the position playable? was there a move? how is it written in Portuguese?
 import { Chess, validateFen } from './vendor/chess.js/chess.js';
 import { fromPlacement, squareIndex, toFen, toPlacement } from './board.js';
 
-/** @returns {string|null} motivo, em português, de a posição não poder ser analisada */
+/** @returns {string|null} reason, in Portuguese, why the position cannot be analyzed */
 export function illegalReason(fen) {
   const [placement, turn] = fen.split(' ');
   const board = fromPlacement(placement);
@@ -15,7 +15,7 @@ export function illegalReason(fen) {
   for (const [pawn, side] of [['P', 'brancos'], ['p', 'pretos']]) {
     if (count(pawn) > 8) return `Há mais de 8 peões ${side}.`;
   }
-  // Peça além das iniciais só existe por promoção, e o Stockfish trava com mais que isso.
+  // A piece beyond the initial ones only exists by promotion, and Stockfish hangs with more than that.
   for (const [own, side] of [['PQRBN', 'brancas'], ['pqrbn', 'pretas']]) {
     const [pawn, ...officers] = own;
     const extra = officers.reduce((sum, piece, i) => sum + Math.max(0, count(piece) - [1, 2, 2, 2][i]), 0);
@@ -23,7 +23,7 @@ export function illegalReason(fen) {
   }
   const valid = validateFen(fen);
   if (!valid.ok) return 'Posição inválida.';
-  // Quem acabou de jogar não pode ter deixado o próprio rei em xeque.
+  // Whoever just played cannot have left their own king in check.
   const chess = new Chess(fen);
   const waiting = turn === 'w' ? 'b' : 'w';
   const king = chess.findPiece({ type: 'k', color: waiting })[0];
@@ -33,7 +33,7 @@ export function illegalReason(fen) {
   return null;
 }
 
-/** Só os direitos de roque compatíveis com reis e torres nas casas de origem. */
+/** Only the castling rights compatible with kings and rooks on their home squares. */
 export function validCastling(board, castling) {
   const home = { K: ['K', 'e1', 'R', 'h1'], Q: ['K', 'e1', 'R', 'a1'], k: ['k', 'e8', 'r', 'h8'], q: ['k', 'e8', 'r', 'a8'] };
   const kept = [...castling].filter((right) => {
@@ -43,7 +43,7 @@ export function validCastling(board, castling) {
   return kept.join('') || '-';
 }
 
-/** A casa de en passant, se um peão acabou de poder passar por ela; senão null. */
+/** The en passant square, if a pawn could just have passed through it; otherwise null. */
 export function validEnPassant(board, turn, square) {
   if (!square || square[1] !== (turn === 'w' ? '6' : '3')) return null;
   const pawn = `${square[0]}${turn === 'w' ? '5' : '4'}`;
@@ -51,9 +51,9 @@ export function validEnPassant(board, turn, square) {
 }
 
 /**
- * Procura o lance legal que leva de `previous` ao tabuleiro `board`. Sem `colors`, testa
- * primeiro a vez conhecida, depois a outra. Para reconhecer, aceita qualquer roque que as peças permitam.
- * @returns {{turn: "w"|"b", enPassant: string|null}|null} estado depois do lance
+ * Looks for the legal move that leads from `previous` to the board `board`. Without `colors`, tries
+ * the known turn first, then the other. For recognition, accepts any castling the pieces allow.
+ * @returns {{turn: "w"|"b", enPassant: string|null}|null} state after the move
  */
 export function findMove(previous, board, colors) {
   const placement = toPlacement(board);
@@ -70,7 +70,7 @@ export function findMove(previous, board, colors) {
   return null;
 }
 
-/** @returns {"mate"|"afogamento"|null} */
+/** @returns {"mate"|"afogamento"|null} "afogamento" means stalemate */
 export function gameOver(fen) {
   const chess = new Chess(fen);
   if (chess.isCheckmate()) return 'mate';
@@ -78,12 +78,12 @@ export function gameOver(fen) {
   return null;
 }
 
-/** Casas para onde a peça em `square` pode ir. */
+/** Squares the piece on `square` can go to. */
 export function destinations(fen, square) {
   return new Chess(fen).moves({ square, verbose: true }).map((move) => move.to);
 }
 
-/** Valida o lance do motor e devolve os dados dele, ou null se for ilegal. */
+/** Validates the engine's move and returns its data, or null if it is illegal. */
 export function describeUci(fen, uci) {
   const chess = new Chess(fen);
   const from = uci.slice(0, 2);
@@ -99,10 +99,10 @@ export function describeUci(fen, uci) {
 
 const NAMES = { p: 'Peão', n: 'Cavalo', b: 'Bispo', r: 'Torre', q: 'Dama', k: 'Rei' };
 
-/** "Nxf3+" -> "Cxf3+" (R D T B C, como se anota em português) */
+/** "Nxf3+" -> "Cxf3+" (R D T B C, the Portuguese notation) */
 export const sanPt = (san) => san.replace(/[KQRN]/g, (c) => ({ K: 'R', Q: 'D', R: 'T', N: 'C' })[c]);
 
-/** Frase para ensinar: "Cavalo de g1 para f3". */
+/** Sentence for teaching, in Portuguese: "Cavalo de g1 para f3" (knight from g1 to f3). */
 export function sentencePt(hint) {
   if (hint.san.startsWith('O-O-O')) return 'Roque grande';
   if (hint.san.startsWith('O-O')) return 'Roque pequeno';

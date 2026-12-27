@@ -1,6 +1,6 @@
-// Web Worker (new Worker(url, { type: 'module' })). Protocolo das interfaces v5:
-// recebe `frame`, `boardPrior` e `command`; devolve `boardCorners` para todo quadro e `frameDone`.
-// Extra: {type:'layout'} sai após uma calibração (a página pode guardar) e entra para restaurá-la.
+// Web Worker (new Worker(url, { type: 'module' })). Protocol of interfaces v5:
+// receives `frame`, `boardPrior` and `command`; returns `boardCorners` for every frame and `frameDone`.
+// Extra: {type:'layout'} comes out after a calibration (the page may store it) and goes in to restore it.
 import { createBoardLocator } from './locator.js';
 
 let locator = createBoardLocator();

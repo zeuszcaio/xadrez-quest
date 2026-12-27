@@ -1,4 +1,4 @@
-"""Gera recortes rotulados. Uso: python ml/make_data.py --out ml/data"""
+"""Generates labeled crops. Usage: python ml/make_data.py --out ml/data"""
 import argparse
 import multiprocessing as mp
 from pathlib import Path
@@ -8,12 +8,12 @@ import numpy as np
 import geometry
 import render
 
-# nome: (tabuleiros, variante, semente)
+# name: (boards, variant, seed)
 SPLITS = {"train": (5000, "mix", 0), "val": (100, "set", 1), "test": (200, "base", 2),
           "shifted": (100, "shifted", 3), "set": (200, "set", 4)}
-SET_SHARE = 0.7  # parte do treino que imita o jogo do usuário
-CORNER_JITTER = 0.06  # erro simulado de cada canto, em casas
-CORNER_SHIFT = 0.1  # erro comum aos 4 cantos (contorno deslocado, comum olhando de lado)
+SET_SHARE = 0.7  # part of the training that imitates the user's set
+CORNER_JITTER = 0.06  # simulated error of each corner, in squares
+CORNER_SHIFT = 0.1  # error common to the 4 corners (shifted outline, common when looking from the side)
 
 
 def one(job):

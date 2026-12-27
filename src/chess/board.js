@@ -1,4 +1,4 @@
-// Utilidades do tabuleiro. Listas de 64 casas na ordem do FEN: 0 = a8, 63 = h1.
+// Board utilities. Lists of 64 squares in FEN order: 0 = a8, 63 = h1.
 
 /** @typedef {"P"|"N"|"B"|"R"|"Q"|"K"|"p"|"n"|"b"|"r"|"q"|"k"|null} Piece */
 
@@ -37,7 +37,7 @@ export function fromPlacement(placement) {
   return board;
 }
 
-// Roque e en passant não aparecem na imagem; o padrão é "-".
+// Castling and en passant do not show in the image; the default is "-".
 export const toFen = (board, turn, castling = '-', enPassant = null) =>
   `${toPlacement(board)} ${turn} ${castling} ${enPassant ?? '-'} 0 1`;
 

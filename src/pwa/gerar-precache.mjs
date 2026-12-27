@@ -1,5 +1,5 @@
-// Gera src/pwa/precache.js: a lista dos arquivos do app, com tamanho e SHA-256.
-// Uso: node src/pwa/gerar-precache.mjs [--check] [raiz]
+// Generates src/pwa/precache.js: the list of the app's files, with size and SHA-256.
+// Usage: node src/pwa/gerar-precache.mjs [--check] [root]
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -9,7 +9,7 @@ const OUTPUT = 'src/pwa/precache.js';
 const FOLDERS = ['src', 'vendor', 'models'];
 const ROOT_FILES = /\.(html|js|mjs|css|webmanifest|svg|png)$|^LICENSE$/;
 const APP_FILES = /\.(html|js|mjs|css|json|wasm|onnx|bin|svg|png|jpg|webp|woff2|txt)$|LICENSE$/;
-// Testes, dados simulados e os próprios arquivos do service worker ficam de fora.
+// Tests, simulated data and the service worker files themselves are left out.
 const EXCLUDED = [
   /(^|\/)(teste|testes|tests?|mocks?|simulad[oa]s?|node_modules|__[^/]*)(\/|$)/,
   /\.(test|spec)\.[^/]+$/,

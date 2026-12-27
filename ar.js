@@ -1,9 +1,9 @@
-// Sessão immersive-ar com um painel flutuante: imagem da câmera, zoom do centro,
-// números medidos e botões acionados pelo raio do controle ou pela pinça.
+// immersive-ar session with one floating panel: camera image, center zoom,
+// measured numbers and buttons triggered by the controller ray or a pinch.
 import * as THREE from './vendor/three.module.js';
 
-const W = 1280, H = 960;          // pixels do painel
-const PANEL_W = 0.9;              // metros
+const W = 1280, H = 960;          // panel pixels
+const PANEL_W = 0.9;              // meters
 const PANEL_H = PANEL_W * H / W;
 
 const BUTTONS = [
@@ -49,7 +49,7 @@ export async function startAR({ camera, getLines, getMarkers, onButton, onFrame,
   const rayGeometry = new THREE.BufferGeometry().setFromPoints(
     [new THREE.Vector3(), new THREE.Vector3(0, 0, -1)],
   );
-  const hovered = new Map(); // controle -> botão apontado
+  const hovered = new Map(); // controller -> button pointed at
   let zoom = 3;
   let needsPlacement = true;
 
@@ -78,8 +78,8 @@ export async function startAR({ camera, getLines, getMarkers, onButton, onFrame,
     return BUTTONS.find((b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h)?.id ?? null;
   }
 
-  // Põe o painel 80 cm à frente, voltado para a pessoa, um pouco acima dos olhos,
-  // para não tampar o tabuleiro na mesa.
+  // Puts the panel 80 cm ahead, facing the person, a little above the eyes,
+  // so it does not cover the board on the table.
   function placePanel() {
     const head = renderer.xr.getCamera();
     const position = new THREE.Vector3().setFromMatrixPosition(head.matrixWorld);
@@ -100,7 +100,7 @@ export async function startAR({ camera, getLines, getMarkers, onButton, onFrame,
     const source = camera.source;
     if (source) {
       const sw = camera.width, sh = camera.height;
-      // imagem inteira à esquerda
+      // whole image on the left
       const scale = Math.min(624 / sw, 500 / sh);
       const left = 16 + (624 - sw * scale) / 2, top = 16 + (500 - sh * scale) / 2;
       ctx.drawImage(source, left, top, sw * scale, sh * scale);
@@ -112,7 +112,7 @@ export async function startAR({ camera, getLines, getMarkers, onButton, onFrame,
         ctx.closePath();
         ctx.stroke();
       }
-      // zoom do centro à direita, sem suavização para mostrar os pixels reais
+      // center zoom on the right, without smoothing, to show the real pixels
       const cw = sw / zoom, ch = sh / zoom;
       const zscale = Math.min(608 / cw, 500 / ch);
       ctx.imageSmoothingEnabled = false;
@@ -144,7 +144,7 @@ export async function startAR({ camera, getLines, getMarkers, onButton, onFrame,
     onFrame(renderer.xr.getCamera());
     if (needsPlacement && placePanel()) needsPlacement = false;
     for (const controller of controllers) hovered.set(controller, buttonUnder(controller));
-    if (time - lastDraw > 66) { // ~15 redesenhos por segundo bastam
+    if (time - lastDraw > 66) { // ~15 redraws per second are enough
       lastDraw = time;
       drawPanel();
     }
@@ -157,6 +157,6 @@ export async function startAR({ camera, getLines, getMarkers, onButton, onFrame,
     renderer.dispose();
     onEnd();
   });
-  // A primeira posição da cabeça pode vir zerada; reposiciona logo depois.
+  // The first head position may come zeroed; reposition right after.
   setTimeout(() => { needsPlacement = true; }, 1000);
 }

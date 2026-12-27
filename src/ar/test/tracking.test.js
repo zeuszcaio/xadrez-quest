@@ -1,4 +1,4 @@
-// O que a Visão recusa continua recusado depois de calibrado, com a cabeça parada ou não.
+// What Vision refuses stays refused after calibration, with a still head or not.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createTracking } from '../tracking.js';
@@ -6,7 +6,7 @@ import { createTracking } from '../tracking.js';
 function run(extra, turn = 0) {
   const tracking = createTracking();
   tracking.start({ x: 0, y: 0, z: 0, angle: 0, size: 0.36 });
-  // Cabeça acima e atrás do tabuleiro, olhando para baixo; `turn` em rad/s.
+  // Head above and behind the board, looking down; `turn` in rad/s.
   for (let t = 0; t <= 1000; t += 10) {
     const pitch = -0.9 / 2, yaw = (turn * (t - 700)) / 2000;
     const [cy, sy, cp, sp] = [Math.cos(yaw), Math.sin(yaw), Math.cos(pitch), Math.sin(pitch)];
@@ -23,7 +23,7 @@ test('leitura com a cabeça em movimento normal é aproveitada', () => {
 
 test('o que a Visão recusa é descartado também com a cabeça em movimento', () => {
   assert.equal(run({ stable: false }, 0.4).stable, false);
-  // Casas cobertas passam adiante, para o Modelo mandá-las sem peso.
+  // Covered squares are passed on, for the Model to send them with no weight.
   assert.deepEqual(run({ occluded: ['e2'] }, 0.4).occluded, ['e2']);
 });
 

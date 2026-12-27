@@ -1,6 +1,6 @@
-// Testa o cache no Chromium, com o site num subcaminho como no GitHub Pages.
-// Uso: node src/pwa/teste/navegador.mjs   (precisa do Playwright instalado)
-// Serve uma CÓPIA do app com o sw.js de integração; os arquivos do repositório não mudam.
+// Tests the cache in Chromium, with the site under a subpath as on GitHub Pages.
+// Usage: node src/pwa/teste/navegador.mjs   (needs Playwright installed)
+// Serves a COPY of the app with the integration sw.js; the repository files do not change.
 import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync, appendFileSync, existsSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -45,7 +45,7 @@ const page = await context.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 
-// Usa o cliente do módulo dentro da página, como o app fará na integração.
+// Uses the module's client inside the page, as the app will do on integration.
 const start = () => page.evaluate(async () => {
   const { iniciarOffline } = await import('./src/pwa/cliente.js');
   window.xq = { progresso: [], erros: [], aplicar: null };
@@ -78,7 +78,7 @@ try {
   }
   step('sem internet, a página e todos os arquivos abrem');
 
-  // O teste de modelo da fase 1 usa Worker, WASM e os dois modelos: tudo tem de vir do cache.
+  // The phase 1 model test uses a Worker, WASM and the two models: all must come from the cache.
   await page.click('#abrir');
   await page.waitForSelector('#modelo:not([disabled])');
   await page.click('#modelo');
@@ -92,7 +92,7 @@ try {
   await context.setOffline(false);
   online = true;
 
-  // Publicação pela metade: a lista nova fala de um conteúdo que o servidor não entrega.
+  // Half publication: the new list mentions content the server does not deliver.
   appendFileSync(join(site, 'app.js'), '\n// v2\n');
   publish();
   const good = readFileSync(join(site, 'app.js'));

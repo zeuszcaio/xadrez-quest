@@ -1,4 +1,4 @@
-// Leituras simuladas, no formato BoardReading, para testar sem câmera nem modelo.
+// Simulated readings, in the BoardReading format, to test without camera or model.
 import { fromPlacement, isWhite, squareIndex } from './board.js';
 
 export const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR';
@@ -6,8 +6,8 @@ export const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR';
 const colorOf = (piece) => (piece ? (isWhite(piece) ? 'w' : 'b') : null);
 
 /**
- * Leitura completa (tipo e cor), para o modo livre.
- * @param {string} placement primeira parte de um FEN
+ * Full reading (type and color), for free mode.
+ * @param {string} placement first part of a FEN
  * @param {{frameId?: number, t?: number, p?: number, override?: Record<string, [string|null, number]>}} [options]
  */
 export function reading(placement, { frameId = 0, t = frameId * 100, p = 0.95, override = {} } = {}) {
@@ -18,7 +18,7 @@ export function reading(placement, { frameId = 0, t = frameId * 100, p = 0.95, o
   return { type: 'boardReading', frameId, t, squares };
 }
 
-/** Como o modelo do modo partida: só a cor, sem o tipo da peça. */
+/** Like the game-mode model: only the color, without the piece type. */
 export function colorReading(placement, options) {
   const full = reading(placement, options);
   full.squares = full.squares.map(({ color, pColor }) => ({ color, pColor, piece: null, p: 0 }));

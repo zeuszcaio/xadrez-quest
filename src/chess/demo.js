@@ -7,7 +7,7 @@ const chess = createChess({
   canvas,
   onMessage: (m) => { log.textContent = `${JSON.stringify(m)}\n${log.textContent}`.slice(0, 3000); },
 });
-// Cada cena é o que a câmera "vê"; o modo partida deduz os lances entre elas.
+// Each scene is what the camera "sees"; game mode deduces the moves between them.
 const scenes = {
   inicio: START,
   e4: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR',

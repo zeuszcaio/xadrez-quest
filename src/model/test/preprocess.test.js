@@ -1,4 +1,4 @@
-// Paridade com o Python: parity.json sai de ml/tests/make_fixture.py.
+// Parity with Python: parity.json comes from ml/tests/make_fixture.py.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

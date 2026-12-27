@@ -1,14 +1,14 @@
-// Acesso à câmera de passthrough por getUserMedia e contagem de quadros.
+// Access to the passthrough camera through getUserMedia, and frame counting.
 //
-// Dentro de uma sessão imersiva o navegador pode parar de "pintar" a página, o
-// que congela <video>.requestVideoFrameCallback. Por isso, quando existe
-// MediaStreamTrackProcessor, os quadros são lidos direto da trilha.
+// Inside an immersive session the browser may stop "painting" the page, which
+// freezes <video>.requestVideoFrameCallback. So, when MediaStreamTrackProcessor
+// exists, frames are read straight from the track.
 
 export class Camera {
   constructor(video) {
     this.video = video;
     this.stream = null;
-    this.frame = null; // último VideoFrame (só com MediaStreamTrackProcessor)
+    this.frame = null; // last VideoFrame (only with MediaStreamTrackProcessor)
     this.frames = 0;
     this.lastFrameAt = 0;
     this.method = 'nenhum';
@@ -21,7 +21,7 @@ export class Camera {
     return devices.filter((d) => d.kind === 'videoinput');
   }
 
-  // Os nomes relatados no Quest são "camera 1/2, facing back"; a do avatar é frontal.
+  // The names reported on the Quest are "camera 1/2, facing back"; the avatar one is front-facing.
   static pickPassthrough(devices) {
     return devices.find((d) => /back|environment|traseira/i.test(d.label)) || null;
   }
@@ -54,7 +54,7 @@ export class Camera {
 
   get track() { return this.stream?.getVideoTracks()[0] ?? null; }
 
-  // Fonte para drawImage, ou null se ainda não há imagem.
+  // Source for drawImage, or null if there is no image yet.
   get source() {
     if (this.frame) return this.frame;
     return this.video.readyState >= 2 ? this.video : null;
@@ -63,7 +63,7 @@ export class Camera {
   get width() { return this.frame?.displayWidth ?? this.video.videoWidth; }
   get height() { return this.frame?.displayHeight ?? this.video.videoHeight; }
 
-  // Quadros por segundo medidos nos últimos 2 s.
+  // Frames per second measured over the last 2 s.
   get fps() {
     const now = performance.now();
     while (this.times.length && now - this.times[0] > 2000) this.times.shift();

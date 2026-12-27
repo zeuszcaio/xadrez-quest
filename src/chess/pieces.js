@@ -1,4 +1,4 @@
-// Silhuetas próprias das peças (não dependem da fonte do navegador). Caixa de 100×100.
+// Our own piece silhouettes (not dependent on the browser font). 100×100 box.
 import { isWhite } from './board.js';
 
 const BASE = [[24, 90], [24, 80], [76, 80], [76, 90]];

@@ -1,6 +1,6 @@
-// Guarda tudo em cache na primeira abertura, para funcionar em modo avião.
-// Mude VERSION sempre que algum arquivo mudar.
-// Cada pasta publicada usa um prefixo próprio: não apaga o cache das outras, que dividem a origem.
+// Caches everything on first open, so it works in airplane mode.
+// Change VERSION whenever any file changes.
+// Each published folder uses its own prefix: it does not delete the others' caches, which share the origin.
 const VERSION = 'xqtt-v4';
 const FILES = [
   './', 'index.html', 'fase1.html',

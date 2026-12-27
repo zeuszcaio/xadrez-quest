@@ -3,7 +3,7 @@ import { Camera } from './camera.js';
 const $ = (id) => document.getElementById(id);
 const camera = new Camera($('video'));
 const markerWorker = new Worker('./markers-worker.js');
-let markers = [];          // último resultado da detecção
+let markers = [];          // last detection result
 let markerMs = 0;
 let markersBusy = false;
 let modelStatus = '';
@@ -14,7 +14,7 @@ const report = {
   navegador: navigator.userAgent,
   suportaAR: null,
   camerasEncontradas: [],
-  testes: [],     // um por abertura de câmera
+  testes: [],     // one per camera opening
   sessoesAR: [],
   abriuSemInternet: !navigator.onLine,
   cacheOffline: 'preparando',
@@ -23,8 +23,8 @@ const report = {
   fotos: [],
   erros: [],
 };
-let current = null;   // teste da câmera aberta
-let arStats = null;   // medições da sessão AR em curso
+let current = null;   // test of the open camera
+let arStats = null;   // measurements of the current AR session
 let photoCount = 0;
 let busy = false;
 
@@ -52,7 +52,7 @@ async function openCamera(deviceId) {
     const size = resolution();
     await camera.open({ deviceId, ...size });
     let devices = await Camera.list();
-    // Os nomes só aparecem depois da permissão: troca para a passthrough se preciso.
+    // Names only show up after permission: switch to passthrough if needed.
     const passthrough = Camera.pickPassthrough(devices);
     if (!deviceId && passthrough && camera.track.getSettings().deviceId !== passthrough.deviceId) {
       await camera.open({ deviceId: passthrough.deviceId, ...size });
@@ -114,14 +114,14 @@ function cycle(select) {
   openCamera($('cameras').value);
 }
 
-// Procura os marcadores em um quadro por vez; o próximo só sai quando o anterior volta.
+// Looks for markers one frame at a time; the next one only goes out when the previous returns.
 async function detectMarkers() {
   if (markersBusy || busy || !camera.source) return;
   markersBusy = true;
   try {
     markerWorker.postMessage(await createImageBitmap(camera.source));
   } catch {
-    markersBusy = false; // quadro fechado no meio da cópia; tenta no próximo
+    markersBusy = false; // frame closed in the middle of the copy; try on the next one
   }
 }
 
@@ -184,14 +184,14 @@ function statusLines() {
   ];
 }
 
-// Acumula, separando cabeça parada e em movimento, quantos quadros a câmera entregou.
+// Accumulates how many frames the camera delivered, with a still and a moving head separately.
 function trackMotion(stats, head, now) {
   const q = head.quaternion.clone().setFromRotationMatrix(head.matrixWorld);
   const dt = (now - stats.lastPose) / 1000;
-  // No primeiro segundo a pose salta de zero para a real; isso não é movimento.
+  // In the first second the pose jumps from zero to the real one; that is not movement.
   if (stats.q && dt > 0 && now - stats.inicio > 1000) {
     const speed = stats.q.angleTo(q) * 180 / Math.PI / dt;
-    stats.headSpeed += (speed - stats.headSpeed) * Math.min(1, dt * 8); // suaviza
+    stats.headSpeed += (speed - stats.headSpeed) * Math.min(1, dt * 8); // smooths
     stats.motion = stats.headSpeed > 30 ? 'emMovimento' : stats.headSpeed < 10 ? 'parada' : 'intermediaria';
     stats[stats.motion].segundos += dt;
     if (!busy) stats[stats.motion].quadrosCamera += camera.frames - stats.lastFrames;
@@ -199,7 +199,7 @@ function trackMotion(stats, head, now) {
   stats.q = q;
   stats.lastPose = now;
   stats.lastFrames = camera.frames;
-  // Algumas fotos automáticas com a cabeça em movimento, para ver o borrão.
+  // A few automatic photos with a moving head, to see the blur.
   if (stats.headSpeed > 45 && stats.fotosMovimento < 4 && now - stats.lastAuto > 1500) {
     stats.lastAuto = now;
     stats.fotosMovimento++;
@@ -308,7 +308,7 @@ report.suportaAR = (await navigator.xr?.isSessionSupported('immersive-ar').catch
 if (camera.stream) $('ar').disabled = !report.suportaAR;
 refreshReport();
 
-// Cache para o modo avião.
+// Cache for airplane mode.
 async function prepareOffline() {
   const status = (text, ok) => {
     report.cacheOffline = text;

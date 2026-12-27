@@ -4,7 +4,7 @@ import { createColorReader, fenColors, orientCorners, rotateToEdge } from '../co
 import { homography } from '../geometry.js';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
-const image = [[10, 12], [90, 8], [110, 95], [5, 100]]; // sentido horário
+const image = [[10, 12], [90, 8], [110, 95], [5, 100]]; // clockwise
 const at = (H, u, v) => [0, 1].map((r) => (
   (H[r][0] * u + H[r][1] * v + H[r][2]) / (H[2][0] * u + H[2][1] * v + H[2][2])
 ));
@@ -36,10 +36,10 @@ test('acha o lado das brancas e não responde sem folga', () => {
     colors.forEach((c, s) => { p[s * 3 + c] = 1; });
     return p;
   };
-  assert.equal(reader.whiteSide(probs(start)), null); // sem posição
+  assert.equal(reader.whiteSide(probs(start)), null); // no position
   reader.position({ mode: 'game', status: 'uncertain', history: [], fen: START });
   for (let k = 0; k < 4; k++) {
-    // o que se lê com o lado 0 quando as brancas estão no lado k
+    // what is read with side 0 when white is on side k
     const seen = rotateToEdge(start, (4 - k) % 4);
     assert.equal(reader.whiteSide(probs(seen)).whiteEdge, k);
   }

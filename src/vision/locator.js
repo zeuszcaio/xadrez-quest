@@ -1,4 +1,4 @@
-// Frame -> BoardCorners (interfaces v5). Marcadores primeiro; sem eles, acompanha as linhas.
+// Frame -> BoardCorners (interfaces v5). Markers first; without them, tracks the lines.
 import { createMarkerLocator } from './markers.js';
 import { createLineTracker, edgeScore, MIN_EDGE } from './lines.js';
 import { fitH, BOARD_CORNERS } from './homography.js';
@@ -6,21 +6,21 @@ import { findBoard } from './finder.js';
 import { createQuality, createHandWatch } from './stability.js';
 import { toGray } from './image.js';
 
-const HISTORY = 90; // quadros cujos cantos ainda podem ser citados por setWhiteSide
+const HISTORY = 90; // frames whose corners may still be referred to by setWhiteSide
 
-/** Gira os cantos para a8, h8, h1, a1, sabendo que o lado `k` é o das brancas (h1 -> a1). */
+/** Rotates the corners to a8, h8, h1, a1, knowing side `k` is white's (h1 -> a1). */
 export function orientByWhiteSide(corners, k) {
   return [2, 3, 0, 1].map((i) => corners[(k + i) % 4]);
 }
 
-// Maior distância entre cantos correspondentes, em casas.
+// Largest distance between corresponding corners, in squares.
 function apart(a, b) {
   const side = Math.hypot(b[1][0] - b[0][0], b[1][1] - b[0][1]) / 8;
   return Math.max(...a.map((p, i) => Math.hypot(p[0] - b[i][0], p[1] - b[i][1]))) / side;
 }
 
-const LOST = 4;   // quadros sem acompanhar antes de procurar de novo na imagem inteira
-const SEARCH_AFTER = 2; // com previsão, falhas seguidas antes de procurar na imagem inteira
+const LOST = 4;   // frames without tracking before searching the whole image again
+const SEARCH_AFTER = 2; // with a prediction, consecutive failures before searching the whole image
 
 export function createBoardLocator(options = {}) {
   const markers = createMarkerLocator(options);
@@ -42,7 +42,7 @@ export function createBoardLocator(options = {}) {
     oriented = false;
   }
 
-  // Procura na imagem toda. Se o tabuleiro está onde estava, mantém o lado das brancas.
+  // Searches the whole image. If the board is where it was, keeps white's side.
   function search(gray) {
     const found = findBoard(gray);
     if (!found) return null;
@@ -60,17 +60,17 @@ export function createBoardLocator(options = {}) {
 
   const sideOf = (c) => Math.hypot(c[1][0] - c[0][0], c[1][1] - c[0][1]) / 8;
 
-  // Com a posição prevista pela pose da cabeça. A imagem manda: a previsão pode estar errada
-  // em casas inteiras, então ela só sugere onde olhar e nunca confirma um encaixe sozinha.
+  // With the position predicted from the head pose. The image rules: the prediction may be off
+  // by whole squares, so it only suggests where to look and never confirms a fit by itself.
   function refine(gray, predicted) {
     const turned = (c) => [2, 3, 0, 1].map((i) => c[i]);
-    // Acompanhando: segue o que já foi conferido na imagem. Se discorda do previsto, confere as bordas.
+    // Tracking: follows what was already checked in the image. If it disagrees with the prediction, check the edges.
     if (tracker.active && tracker.misses < LOST) {
       const found = tracker.track(gray);
       if (found) {
         if (apart(found.corners, predicted) < 0.5) return found;
         if (edgeScore(gray, found.h) >= MIN_EDGE) {
-          // calibração refeita com o outro lado das brancas: os cantos giram junto
+          // calibration redone with the other white side: the corners rotate along
           if (apart(turned(found.corners), predicted) >= 0.5) return found;
           tracker.init(gray, turned(found.corners));
           return { corners: turned(found.corners), confidence: found.confidence };
@@ -78,16 +78,16 @@ export function createBoardLocator(options = {}) {
         tracker = createLineTracker();
       }
     }
-    // Perto do previsto: um encaixe deslocado (até na diagonal) só passa se as bordas conferirem.
+    // Near the prediction: a shifted fit (even diagonally) only passes if the edges check out.
     const fromPrior = createLineTracker();
     fromPrior.init(gray, predicted);
     const near = fromPrior.track(gray);
     if (near && edgeScore(gray, near.h) >= MIN_EDGE) { tracker = fromPrior; return near; }
-    // No quadro inteiro, como sem previsão.
+    // On the whole frame, as without a prediction.
     if (tracker.active && tracker.misses < SEARCH_AFTER) return null;
     const board = findBoard(gray);
     if (!board) return null;
-    // Das duas voltas possíveis, a mais próxima do último visto; sem ele, do previsto.
+    // Of the two possible turns, the one closest to the last seen; without it, to the prediction.
     const options = [board, turned(board)];
     const seen = last && options.find((c) => apart(c, last) < 1);
     const corners = seen || options.reduce((a, b) => (apart(b, predicted) < apart(a, predicted) ? b : a));
@@ -98,7 +98,7 @@ export function createBoardLocator(options = {}) {
 
   return {
     markers,
-    /** name: setCorners | setWhiteSide | recalibrate (os outros comandos são de outros módulos). */
+    /** name: setCorners | setWhiteSide | recalibrate (the other commands belong to other modules). */
     command(cmd) {
       if (cmd.name === 'setCorners') pending = cmd.corners;
       else if (cmd.name === 'setWhiteSide' && !calibratedByPrior) {
@@ -108,7 +108,7 @@ export function createBoardLocator(options = {}) {
         reset();
       }
     },
-    /** BoardPrior das interfaces v5: vale para o quadro de mesmo frameId. */
+    /** BoardPrior from interfaces v5: applies to the frame with the same frameId. */
     setPrior(message) { prior = message; },
     locate(frameId, t, imageData) {
       const predicted = prior?.frameId === frameId ? prior : null;
@@ -117,7 +117,7 @@ export function createBoardLocator(options = {}) {
           history.set(frameId, corners);
           if (history.size > HISTORY) history.delete(history.keys().next().value);
         }
-        // Só o previsto, sem ver as linhas, não é leitura: o Modelo leria casas deslocadas.
+        // The prediction alone, without seeing the lines, is not a reading: the Model would read shifted squares.
         const seen = corners && source !== 'pose';
         if (seen) last = corners;
         const h = seen && fitH(BOARD_CORNERS, corners);
@@ -142,14 +142,14 @@ export function createBoardLocator(options = {}) {
         oriented = true;
         return out(corners, 1, 'manual');
       }
-      // O lado das brancas vale sobre os cantos que estão sendo acompanhados.
+      // White's side applies to the corners being tracked.
       if (turn && last) {
-        // O lado foi indicado sobre um quadro anterior: acha o mesmo canto nos cantos atuais.
+        // The side was given on an earlier frame: find the same corner in the current ones.
         const target = orientByWhiteSide(history.get(turn.frameId) ?? last, turn.edge);
         const options = [0, 1, 2, 3].map((k) => [0, 1, 2, 3].map((i) => last[(i + k) % 4]));
         const chosen = options.reduce((a, b) => (apart(b, target) < apart(a, target) ? b : a));
         turn = null;
-        // a8 tem de ser casa clara; um lado a 90° do certo é ignorado.
+        // a8 must be a light square; a side 90° off is ignored.
         if (edgeScore(gray, fitH(BOARD_CORNERS, chosen)) >= 0.5) {
           last = chosen;
           tracker.init(gray, chosen);
@@ -165,7 +165,7 @@ export function createBoardLocator(options = {}) {
       }
       const l = tracker.track(gray);
       if (l && !(trusted && apart(l.corners, m.corners) > 0.5)) return out(l.corners, l.confidence * 0.9, 'lines');
-      // 2 marcadores sozinhos podem errar por mais de uma casa: só valem se a grade confirmar.
+      // 2 markers alone may be off by more than one square: they only count if the grid confirms.
       if (trusted) {
         const check = createLineTracker();
         check.init(gray, m.corners);
@@ -180,9 +180,9 @@ export function createBoardLocator(options = {}) {
         const found = search(gray);
         if (found) return out(found, 0.6, 'lines');
       }
-      // Antes da calibração o layout dos marcadores é um chute: sai com confiança baixa.
+      // Before calibration the marker layout is a guess: it comes out with low confidence.
       if (m && !markers.calibrated) { oriented = true; return out(m.corners, m.confidence, 'markers'); }
-      // Perdido: não adivinha, devolve null.
+      // Lost: do not guess, return null.
       return out(null, 0, 'markers');
     },
   };

@@ -1,12 +1,12 @@
-// Âncora do tabuleiro (WebXR Anchors). No Quest ela pode ser persistente: o identificador
-// guardado devolve o mesmo lugar em outra sessão (até 8 por site, fora da navegação privada).
-// Sem suporte, o tabuleiro fica fixo no espaço só enquanto a sessão durar.
+// Board anchor (WebXR Anchors). On the Quest it can be persistent: the stored
+// identifier gives back the same place in another session (up to 8 per site, outside private browsing).
+// Without support, the board stays fixed in space only while the session lasts.
 import * as THREE from '../../vendor/three.module.js';
 
 export function createBoardAnchor(session) {
-  const matrix = new THREE.Matrix4(); // âncora -> espaço de referência
+  const matrix = new THREE.Matrix4(); // anchor -> reference space
   let anchor = null;
-  let wanted = null; // pose à espera de um quadro XR para virar âncora
+  let wanted = null; // pose waiting for an XR frame to become an anchor
   let placed = false;
   let status = 'sem tabuleiro';
   let onHandle = null;
@@ -16,7 +16,7 @@ export function createBoardAnchor(session) {
     get placed() { return placed; },
     get status() { return status; },
 
-    /** Fixa no centro do tabuleiro, girada `angle` em torno da vertical. */
+    /** Pins at the center of the board, rotated `angle` around the vertical. */
     place({ x, y, z, angle }, save) {
       const position = new THREE.Vector3(x, y, z);
       const rotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), angle);
@@ -29,7 +29,7 @@ export function createBoardAnchor(session) {
       onHandle = save;
     },
 
-    /** O óculos recentrou o espaço. A âncora se corrige sozinha; sem ela, corrige-se aqui. */
+    /** The headset recentered the space. The anchor corrects itself; without it, correct here. */
     recenter(transform) {
       if (!anchor && transform) matrix.premultiply(new THREE.Matrix4().fromArray(transform.inverse.matrix));
     },
@@ -54,7 +54,7 @@ export function createBoardAnchor(session) {
       if (handle) await session.deletePersistentAnchor?.(handle).catch(() => {});
     },
 
-    /** A cada quadro XR. Devolve false quando o aparelho não sabe onde a âncora está. */
+    /** On every XR frame. Returns false when the device does not know where the anchor is. */
     update(frame, space) {
       if (wanted && frame.createAnchor) {
         const { position, rotation } = wanted;

@@ -1,4 +1,4 @@
-// Homografia 3x3 (vetor de 9, por linhas) por mínimos quadrados normalizados.
+// 3x3 homography (vector of 9, by rows) by normalized least squares.
 
 export function applyH(h, [x, y]) {
   const w = h[6] * x + h[7] * y + h[8];
@@ -44,7 +44,7 @@ function solve(A, b) {
   return x;
 }
 
-/** Homografia que leva src[i] em dst[i] (4 pontos ou mais). null se degenerada. */
+/** Homography that maps src[i] to dst[i] (4 points or more). null if degenerate. */
 export function fitH(src, dst) {
   if (src.length < 4) return null;
   const ns = normalizer(src);
@@ -68,7 +68,7 @@ export function fitH(src, dst) {
   return h && mul(nd.inv, mul([...h, 1], ns.T));
 }
 
-/** Homografia robusta: descarta pontos fora de `tol` pixels. */
+/** Robust homography: discards points more than `tol` pixels off. */
 export function ransacH(src, dst, tol, iterations = 150, random = Math.random) {
   let best = [];
   for (let it = 0; it < iterations; it++) {
@@ -88,5 +88,5 @@ export function ransacH(src, dst, tol, iterations = 150, random = Math.random) {
   return h && { h, inliers: best };
 }
 
-/** Cantos do tabuleiro em unidades de casa, na ordem a8, h8, h1, a1. */
+/** Board corners in square units, in the order a8, h8, h1, a1. */
 export const BOARD_CORNERS = [[0, 0], [8, 0], [8, 8], [0, 8]];

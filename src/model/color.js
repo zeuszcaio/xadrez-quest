@@ -1,13 +1,13 @@
-// Leitura de cor sem o modelo (interfaces v4.1): aprende, com uma posição conhecida e a luz do
-// momento, como são casa clara, casa escura, peça branca e peça preta; depois classifica cada
-// casa pela proporção desses quatro tipos de pixel no centro dela.
-// Índices de cor: 0 vazia, 1 branca, 2 preta.
+// Color reading without the model (interfaces v4.1): learns, from a known position and the current
+// light, what a light square, dark square, white piece and black piece look like; then classifies
+// each square by the proportion of these four pixel types at its center.
+// Color indices: 0 empty, 1 white, 2 black.
 import { homography, project } from './geometry.js';
 
-const RADIUS = 0.32; // disco amostrado no centro da casa, em casas
+const RADIUS = 0.32; // disc sampled at the square center, in squares
 const GRID = 15;
-const FLOOR = 4e-4; // variância mínima somada à covariância
-const FAR = -2; // abaixo disso o pixel não parece casa vazia
+const FLOOR = 4e-4; // minimum variance added to the covariance
+const FAR = -2; // below this the pixel does not look like an empty square
 
 const OFFSETS = [];
 for (let j = 0; j < GRID; j++) {
@@ -20,7 +20,7 @@ for (let j = 0; j < GRID; j++) {
 
 export const isDark = (s) => ((s % 8) + Math.floor(s / 8)) % 2 === 1;
 
-/** 64 listas de pixels [luz, r-g, g-b], em 0..1. */
+/** 64 lists of pixels [light, r-g, g-b], in 0..1. */
 export function samplePixels(rgba, width, height, corners) {
   const H = homography(corners);
   const P = H.map((row) => [row[0], row[1], 0, row[2]]);
@@ -34,7 +34,7 @@ export function samplePixels(rgba, width, height, corners) {
   }));
 }
 
-// Gaussiana 3D: média, inversa da covariância e log do determinante.
+// 3D Gaussian: mean, inverse covariance and log of the determinant.
 function fit(pixels) {
   const n = pixels.length;
   const mean = [0, 1, 2].map((k) => pixels.reduce((a, p) => a + p[k], 0) / n);
@@ -56,7 +56,7 @@ function likelihood(p, m) {
   return -0.5 * q - 0.5 * m.logDet;
 }
 
-// Fração dos pixels da casa que parecem cada um dos 4 tipos.
+// Fraction of the square's pixels that look like each of the 4 types.
 function features(pixels, models) {
   const count = [0, 0, 0, 0];
   for (const p of pixels) {
@@ -72,9 +72,9 @@ function features(pixels, models) {
 }
 
 /**
- * @param {number[][][][]} frames amostras (samplePixels) de um ou mais quadros
- * @param {number[]} colors 64 índices de cor conhecidos
- * @returns calibração, ou null se não der para separar branca de preta
+ * @param {number[][][][]} frames samples (samplePixels) of one or more frames
+ * @param {number[]} colors 64 known color indices
+ * @returns calibration, or null if white cannot be told from black
  */
 export function calibrate(frames, colors) {
   const pick = (test) => frames.flatMap((f) => f.filter((_, s) => test(s)).flat());
@@ -90,7 +90,7 @@ export function calibrate(frames, colors) {
     if (piece.length < 20) return null;
     models.push(fit(piece));
   }
-  if (models[2].mean[0] <= models[3].mean[0]) return null; // "branca" mais escura que "preta"
+  if (models[2].mean[0] <= models[3].mean[0]) return null; // "white" darker than "black"
 
   const all = frames.map((f) => f.map((pixels) => features(pixels, models)));
   const mean = (test) => {
@@ -103,7 +103,7 @@ export function calibrate(frames, colors) {
   return { models, centroids };
 }
 
-/** @returns {Float32Array} probabilidades [64, 3] */
+/** @returns {Float32Array} probabilities [64, 3] */
 export function predictColors(samples, { models, centroids }) {
   const out = new Float32Array(64 * 3);
   samples.forEach((pixels, s) => {

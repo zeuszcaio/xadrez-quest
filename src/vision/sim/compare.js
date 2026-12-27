@@ -1,11 +1,11 @@
-// node src/vision/sim/compare.js  -> tabela comparando marcadores e linhas.
+// node src/vision/sim/compare.js  -> table comparing markers and lines.
 import { scene, render, exposure, cornerError, rng } from './render.js';
 import { createMarkerLocator, defaultLayout } from '../markers.js';
 import { createBoardLocator } from '../locator.js';
 import { createLineTracker } from '../lines.js';
 import { toGray } from '../image.js';
 
-const OK = 0.2; // pior canto a menos de 0,2 casa (1 cm em casas de 5 cm)
+const OK = 0.2; // worst corner under 0.2 square (1 cm on 5 cm squares)
 const N = Number(process.env.N || 20);
 const pct = (v, n) => `${Math.round((100 * v) / n)}%`;
 const median = (a) => (a.length ? a.slice().sort((x, y) => x - y)[a.length >> 1] : NaN);
@@ -59,7 +59,7 @@ function coveredTable() {
   }
 }
 
-// Linhas: sequência a 15 leituras por segundo, iniciada com os cantos verdadeiros.
+// Lines: sequence at 15 readings per second, started with the true corners.
 function lineTable() {
   console.log(`\n### Sem marcadores (linhas), sequências de ${2 * N} quadros a 15 por segundo, 1280x960\n${header}`);
   for (const [label, peak, pieces] of [
@@ -79,7 +79,7 @@ function lineTable() {
     }
     console.log(t.row(label));
   }
-  // Olhar para o lado e voltar: o caso "levantei e voltei".
+  // Look aside and back: the "stood up and came back" case.
   const s = scene({ seed: 3, pieces: 32 }), tr = createLineTracker(), t = tally();
   const first = render(s, [{}]);
   tr.init(toGray(first), first.truth);
@@ -92,7 +92,7 @@ function lineTable() {
   console.log(t.row('olhou para longe e voltou um pouco deslocado'));
 }
 
-// O que o módulo entrega de fato: marcadores + linhas, numa sequência com movimento.
+// What the module actually delivers: markers + lines, on a sequence with movement.
 function combinedTable() {
   console.log(`\n### Marcadores + linhas (o módulo), sequências de ${2 * N} quadros a 15 por segundo, 1280x960\n${header}`);
   for (const [label, peak, covered] of [
@@ -112,7 +112,7 @@ function combinedTable() {
     }
     console.log(t.row(label));
   }
-  // Levantar e voltar: tabuleiro fora da vista e depois visto de outra posição.
+  // Stand up and come back: board out of view and then seen from another position.
   for (const [label, covered] of [['saiu da vista e voltou, com marcadores', []], ['saiu da vista e voltou, sem marcadores', [0, 1, 2, 3]]]) {
     const layout = defaultLayout(), s = scene({ seed: 3, covered }), loc = createBoardLocator({ layout }), t = tally();
     const first = render(s, [{}]);

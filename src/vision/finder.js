@@ -1,5 +1,5 @@
-// Acha o tabuleiro sem marcadores e sem cantos iniciais: detecta cruzamentos em xadrez
-// na imagem inteira, cresce uma grade a partir deles e escolhe o encaixe 8x8.
+// Finds the board without markers and without initial corners: detects checkerboard crossings
+// over the whole image, grows a grid from them and picks the 8x8 fit.
 import { applyH, fitH, ransacH, BOARD_CORNERS } from './homography.js';
 import { subpixel, edgeScore, createLineTracker } from './lines.js';
 
@@ -14,14 +14,14 @@ function blur({ width, height, data }) {
   return { width, height, data: out };
 }
 
-/** Pontos onde quadrantes opostos se alternam (detector ChESS, Bennett e Lasenby). */
+/** Points where opposite quadrants alternate (ChESS detector, Bennett and Lasenby). */
 export function crossings(gray, limit = 500) {
   const { width, height, data } = blur(gray);
   const off = RING.map(([x, y]) => y * width + x);
   const resp = new Float32Array(width * height);
   const v = new Int32Array(16);
   for (let y = 6; y < height - 6; y++) for (let x = 6, i = y * width + 6; x < width - 6; x++, i++) {
-    // corte rápido: sem contraste entre quadrantes não há cruzamento
+    // quick cut: without contrast between quadrants there is no crossing
     const q = data[i + off[0]] + data[i + off[8]] - data[i + off[4]] - data[i + off[12]];
     const r = data[i + off[2]] + data[i + off[10]] - data[i + off[6]] - data[i + off[14]];
     if (Math.abs(q) + Math.abs(r) < 40) continue;
@@ -60,7 +60,7 @@ const nearest = (points, x, y, max) => {
   return best;
 };
 
-// Cresce a grade a partir de um cruzamento e dos dois vizinhos a e b.
+// Grows the grid from a crossing and its two neighbors a and b.
 function grow(points, seed, a, b) {
   const grid = new Map([['0,0', { i: 0, j: 0, p: seed }], ['1,0', { i: 1, j: 0, p: a }], ['0,1', { i: 0, j: 1, p: b }]]);
   const used = new Set([seed, a, b]);
@@ -72,9 +72,9 @@ function grow(points, seed, a, b) {
       for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const i = node.i + di, j = node.j + dj, key = `${i},${j}`;
         if (grid.has(key)) continue;
-        // no máximo 7 cruzamentos internos por direção
+        // at most 7 inner crossings per direction
         if (Math.max(hi[0], i) - Math.min(lo[0], i) > 6 || Math.max(hi[1], j) - Math.min(lo[1], j) > 6) continue;
-        // passo local: repete o vetor já conhecido na mesma direção
+        // local step: repeats the already known vector in the same direction
         const back = grid.get(`${node.i - di},${node.j - dj}`);
         let vx, vy;
         if (back) { vx = node.p.x - back.p.x; vy = node.p.y - back.p.y; } else {
@@ -130,20 +130,20 @@ function grids(points) {
 }
 
 /**
- * @returns cantos em sentido horário na imagem, com a casa de corners[0] clara
- *          (falta saber o lado das brancas), ou null.
+ * @returns corners clockwise in the image, with the square at corners[0] light
+ *          (white's side still unknown), or null.
  */
 export function findBoard(gray) {
   const points = crossings(gray);
   const candidates = new Map();
   for (const g of grids(points)) {
-    // A grade pode ter pego algum ponto de peça: fica só com o que concorda com uma perspectiva.
+    // The grid may have caught some point of a piece: keep only what agrees with one perspective.
     let seed = 1;
-    const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647; // mesmo quadro, mesma resposta
+    const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647; // same frame, same answer
     const fit = ransacH(g.nodes.map((n) => [n.i, n.j]), g.nodes.map((n) => [n.p.x, n.p.y]), 4, 200, random);
     if (!fit || fit.inliers.length < 12) continue;
-    // Com a perspectiva estimada, recolhe todos os cruzamentos que caem em posições inteiras,
-    // inclusive os que o crescimento passo a passo não alcançou (ou alcançou errado).
+    // With the estimated perspective, collects all crossings that fall on integer positions,
+    // including those the step-by-step growth did not reach (or reached wrong).
     let h0 = fit.h;
     let nodes = [];
     for (let pass = 0; pass < 2 && h0; pass++) {
@@ -161,13 +161,13 @@ export function findBoard(gray) {
     }
     if (nodes.length < 12) continue;
     for (let ox = -6; ox <= 14; ox++) for (let oy = -6; oy <= 14; oy++) {
-      // os cruzamentos internos do tabuleiro são os de 1 a 7
+      // the board's inner crossings are those from 1 to 7
       const inside = nodes.filter((n) => n.i + ox >= 1 && n.i + ox <= 7 && n.j + oy >= 1 && n.j + oy <= 7);
       if (inside.length < 20) continue;
       const h = fitH(inside.map((n) => [n.i + ox, n.j + oy]), inside.map((n) => [n.p.x, n.p.y]));
       if (!h) continue;
       let corners = BOARD_CORNERS.map((c) => applyH(h, c));
-      // sentido horário na tela (y para baixo)
+      // clockwise on screen (y down)
       const [p0, p1, p2] = corners;
       if ((p1[0] - p0[0]) * (p2[1] - p1[1]) - (p1[1] - p0[1]) * (p2[0] - p1[0]) < 0) corners = [corners[0], corners[3], corners[2], corners[1]];
       for (const turn of [0, 1]) {
@@ -175,8 +175,8 @@ export function findBoard(gray) {
         const hc = fitH(BOARD_CORNERS, c);
         if (!hc) continue;
         const score = edgeScore(gray, hc, true);
-        // Uma casa de desvio com giro de 90° também alterna cores: decide quem explica mais casas
-        // e mais cruzamentos ao mesmo tempo.
+        // A one-square shift with a 90° turn also alternates colors: the one that explains more squares
+        // and more crossings at the same time wins.
         const value = 3 * score.total + score.min + inside.length / 49;
         if (score.min < 0.5) continue;
         const key = c.map((p) => `${Math.round(p[0] / 8)},${Math.round(p[1] / 8)}`).sort().join(';');
@@ -184,7 +184,7 @@ export function findBoard(gray) {
       }
     }
   }
-  // Refina os melhores antes de decidir: com os cantos em subpixel a diferença fica clara.
+  // Refines the best ones before deciding: with subpixel corners the difference becomes clear.
   let best = null;
   for (const cand of [...candidates.values()].sort((a, b) => b.value - a.value).slice(0, 5)) {
     const tracker = createLineTracker();
@@ -196,7 +196,7 @@ export function findBoard(gray) {
     if (score.min >= 0.75 && (!best || value > best.value)) best = { value, corners: refined.corners };
   }
   if (!best) return null;
-  // Das duas rotações que sobram (180°), começa pelo canto mais alto e à esquerda.
+  // Of the two remaining rotations (180°), start with the highest, leftmost corner.
   const c = best.corners;
   return c[0][0] + c[0][1] <= c[2][0] + c[2][1] ? c : [c[2], c[3], c[0], c[1]];
 }

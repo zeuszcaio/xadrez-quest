@@ -1,4 +1,4 @@
-// Respostas rápidas: o adversário joga antes de o primeiro lance ser confirmado.
+// Fast replies: the opponent plays before the first move is confirmed.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -8,7 +8,7 @@ import { createChess } from '../index.js';
 import { START_FEN, squareName } from '../board.js';
 import { colorReading } from '../mock.js';
 
-const MS = 150; // intervalo entre leituras
+const MS = 150; // interval between readings
 
 function table(fen) {
   const game = new GameTracker();
@@ -34,7 +34,7 @@ test('cada resposta em menos de 1 s: a partida inteira é registrada na ordem', 
   const chess = new Chess();
   for (const san of OPERA) {
     chess.move(san);
-    see(chess.fen(), 4); // 600 ms com as peças paradas
+    see(chess.fen(), 4); // 600 ms with the pieces still
     assert.equal(game.history.at(-1), san, game.state().reason ?? san);
   }
   assert.deepEqual(game.history, OPERA);
@@ -48,7 +48,7 @@ test('dois lances que nunca foram vistos separados', () => {
     chess.move(OPERA[i + 1]);
     let state = see(chess.fen(), 20);
     if (state.status !== 'confirmed') {
-      // Ambíguo: a sequência certa tem de estar entre as opções, e o toque a aplica.
+      // Ambiguous: the right sequence has to be among the options, and the tap applies it.
       const index = state.choices.findIndex((c) => c.san === `${OPERA[i]} ${OPERA[i + 1]}`);
       assert.ok(index >= 0, `${OPERA[i]} ${OPERA[i + 1]}: ${state.reason} ${state.options}`);
       assert.equal(game.chooseOption(index), true);
@@ -63,7 +63,7 @@ test('posição do meio vista por um instante desempata a ordem', () => {
   const chess = new Chess();
   for (const san of ['e4', 'e5', 'Nf3']) {
     chess.move(san);
-    see(chess.fen(), 2); // curto demais para confirmar na hora
+    see(chess.fen(), 2); // too short to confirm right away
   }
   see(chess.fen(), 20);
   assert.deepEqual(game.history, ['e4', 'e5', 'Nf3']);
@@ -82,17 +82,17 @@ test('três lances com mais de uma ordem possível: pergunta, não adivinha', ()
 
 test('peça arrastada com pausa e resposta logo depois: duas histórias possíveis, pergunta', () => {
   const { game, see } = table('1k6/7p/8/8/8/8/8/3QK3 w - - 0 1');
-  see('1k6/7p/8/8/8/8/4Q3/4K3', 4);   // parou em e2 a caminho de h5
+  see('1k6/7p/8/8/8/8/4Q3/4K3', 4);   // stopped on e2 on the way to h5
   assert.deepEqual(game.history, ['Qe2']);
-  const state = see('1k6/8/7p/7Q/8/8/8/4K3', 30);    // chegou a h5 e as pretas jogaram
+  const state = see('1k6/8/7p/7Q/8/8/8/4K3', 30);    // reached h5 and black played
   assert.ok(state.options.includes('Qh5 h6'), String(state.options));
-  assert.deepEqual(game.history, ['Qe2']); // nada aplicado na dúvida
+  assert.deepEqual(game.history, ['Qe2']); // nothing applied when in doubt
 });
 
 test('casa coberta que distingue dois lances: espera em vez de escolher', () => {
   const { game, see } = table('4k3/8/8/8/8/8/8/R3K3 w Q - 0 1');
   const long = '4k3/8/8/8/8/8/8/2KR4';
-  see(long, 30, ['a1', 'e1', 'c1']); // só se vê a torre chegar a d1
+  see(long, 30, ['a1', 'e1', 'c1']); // only the rook arriving on d1 is seen
   assert.deepEqual(game.history, []);
 });
 
@@ -103,7 +103,7 @@ test('perdido sem sequência: avisa, mantém a posição e continua de onde a c�
     for (let k = 0; k < n; k++) chess.handle(colorReading(placement, { frameId: ++frameId, t: frameId * MS }));
   };
   see(START_FEN.split(' ')[0], 14);
-  const far = 'rnbqkbnr/pppppppp/8/8/PPPP4/8/4PPPP/RNBQKBNR'; // quatro lances só das brancas
+  const far = 'rnbqkbnr/pppppppp/8/8/PPPP4/8/4PPPP/RNBQKBNR'; // four moves by white only
   see(far, 30);
   let position = chess.position;
   assert.equal(position.lost, true);
@@ -142,7 +142,7 @@ test('mão que passou pelas casas do lance: duas leituras bastam, sem ignorar as
   game.hand({ state: 'left', squares: ['e2', 'e4'] });
   see(e4, 2);
   assert.deepEqual(game.history, ['e4']);
-  game.hand({ state: 'left', squares: ['a2'] });          // mão em outro lugar: caminho normal
+  game.hand({ state: 'left', squares: ['a2'] });          // hand elsewhere: normal path
   see('rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR', 2);
   assert.deepEqual(game.history, ['e4']);
   see('rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR', 2);

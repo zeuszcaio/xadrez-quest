@@ -1,19 +1,19 @@
-// Leva os quadros da câmera à Visão e ao Modelo (interfaces v3.3, "Fila de quadros"):
-// cada um tem no máximo um quadro em mãos; o que chega enquanto estão ocupados é ignorado.
+// Takes camera frames to Vision and the Model (interfaces v3.3, "Frame queue"):
+// each holds at most one frame; what arrives while they are busy is ignored.
 
 const VISION_URL = new URL('../vision/worker.js', import.meta.url);
 const MODEL_URL = new URL('../model/worker.js', import.meta.url);
 
 const STUCK_MS = 5000;
-const MIN_INTERVAL_MS = 150; // não vale esquentar o óculos com mais quadros que isso
-const WAIT_MODEL_MS = 600;   // quanto o envio espera o Modelo desocupar antes de mandar só à Visão
+const MIN_INTERVAL_MS = 150; // not worth heating the headset with more frames than this
+const WAIT_MODEL_MS = 600;   // how long sending waits for the Model to be free before sending to Vision only
 
 export function createPipeline({ camera, prior, onCorners, onWhiteSide, onReading, onStatus }) {
   let frameId = 0;
   let lastSent = 0;
   const status = { model: 'carregando', vision: 'ok', ms: null };
-  const kept = new Map(); // frameId -> cópia do quadro dado ao Modelo, para o diagnóstico
-  let reference = null; // última Position confirmada, para o Modelo (interfaces v4.1)
+  const kept = new Map(); // frameId -> copy of the frame given to the Model, for diagnostics
+  let reference = null; // last confirmed Position, for the Model (interfaces v4.1)
 
   const peers = {
     vision: { url: VISION_URL, worker: null, since: 0, ready: true },
@@ -39,7 +39,7 @@ export function createPipeline({ camera, prior, onCorners, onWhiteSide, onReadin
     const peer = peers[name];
     if (message.type === 'frameDone') peer.since = 0;
     else if (message.type === 'boardCorners') {
-      // A página pode trocar os cantos pelos da calibração antes de o Modelo recebê-los.
+      // The page may replace the corners with the calibration's before the Model gets them.
       peers.model.worker.postMessage(onCorners(message) ?? message);
     } else if (message.type === 'whiteSide') {
       onWhiteSide(message);
@@ -62,7 +62,7 @@ export function createPipeline({ camera, prior, onCorners, onWhiteSide, onReadin
   return {
     status,
 
-    /** Chamar a cada quadro de tela; só envia quando a Visão está livre. */
+    /** Call on every screen frame; only sends when Vision is free. */
     async tick() {
       const now = performance.now();
       for (const [name, peer] of Object.entries(peers)) {
@@ -70,8 +70,8 @@ export function createPipeline({ camera, prior, onCorners, onWhiteSide, onReadin
       }
       const { vision, model } = peers;
       if (vision.since || now - lastSent < MIN_INTERVAL_MS || !camera.source) return;
-      // Um quadro só para a Visão enquanto o Modelo termina a deixaria ocupada quando ele
-      // ficasse livre, e a leitura seguinte atrasaria um ciclo inteiro.
+      // A frame for Vision alone while the Model finishes would leave it busy when the Model
+      // became free, and the next reading would be delayed by a whole cycle.
       if (model.ready && model.since && now - lastSent < WAIT_MODEL_MS) return;
       lastSent = now;
       vision.since = now;
@@ -84,7 +84,7 @@ export function createPipeline({ camera, prior, onCorners, onWhiteSide, onReadin
           (toModel ? [vision, model, 'diagnóstico'] : [vision]).map(() => createImageBitmap(camera.source)),
         );
       } catch {
-        vision.since = 0; // o quadro foi fechado no meio da cópia; tenta no próximo
+        vision.since = 0; // the frame was closed in the middle of the copy; try on the next one
         if (toModel) model.since = 0;
         return;
       }
@@ -105,20 +105,20 @@ export function createPipeline({ camera, prior, onCorners, onWhiteSide, onReadin
       });
     },
 
-    /** O quadro que o Modelo leu; quem pega passa a ser o dono (e o fecha). */
+    /** The frame the Model read; whoever takes it becomes the owner (and closes it). */
     takeFrame(id) {
       const image = kept.get(id);
       kept.delete(id);
       return image;
     },
 
-    /** Posição confirmada do modo partida: referência para a leitura de cor. */
+    /** Confirmed position of game mode: reference for color reading. */
     position(message) {
       reference = message;
       peers.model.worker.postMessage(message);
     },
 
-    /** Comandos cujo dono é a Visão (setCorners, setWhiteSide, recalibrate). */
+    /** Commands owned by Vision (setCorners, setWhiteSide, recalibrate). */
     command(message) {
       peers.vision.worker.postMessage(message);
     },

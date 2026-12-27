@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { createColorReader, fenColors } from '../color-reader.js';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
-const corners = [[0, 0], [320, 0], [320, 320], [0, 320]]; // visto de cima
+const corners = [[0, 0], [320, 0], [320, 320], [0, 320]]; // seen from above
 
-// Tabuleiro chapado: casas verdes e brancas, peças como discos amarelos e pretos.
+// Flat board: green and white squares, pieces as yellow and black discs.
 function draw(colors, light = 1) {
   const rgba = new Uint8ClampedArray(320 * 320 * 4);
   for (let y = 0; y < 320; y++) {
@@ -21,7 +21,7 @@ function draw(colors, light = 1) {
   return rgba;
 }
 
-// Classificador falso e neutro: quem decide é a calibração.
+// Fake, neutral classifier: the calibration decides.
 const flat = () => new Float32Array(64 * 3).fill(1 / 3);
 const truth = (colors) => {
   const p = new Float32Array(64 * 3);
@@ -37,7 +37,7 @@ const position = { type: 'position', mode: 'game', status: 'confirmed', history:
 test('só lê depois de calibrar e acompanha um lance com outra luz', () => {
   const reader = createColorReader();
   const start = fenColors(START);
-  assert.equal(reader.read(draw(start), 320, 320, corners, truth(start)), null); // sem posição
+  assert.equal(reader.read(draw(start), 320, 320, corners, truth(start)), null); // no position
   reader.position(position);
   assert.equal(reader.read(draw(start), 320, 320, corners, truth(start)), null);
   assert.equal(reader.read(draw(start), 320, 320, corners, truth(start)), null);
@@ -74,7 +74,7 @@ test('voltar ao começo com a peça ainda fora não recalibra nem trava', () => 
   const moved = [...start];
   moved[36] = 1;
   moved[52] = 0;
-  reader.position(position); // desfez o 1º lance
+  reader.position(position); // undid the 1st move
   for (let i = 0; i < 4; i++) {
     assert.deepEqual(colorsOf(reader.read(draw(moved), 320, 320, corners, truth(moved))), moved);
   }
@@ -86,7 +86,7 @@ test('casa coberta sai com pColor 0 e não conta como mudança', () => {
   const start = fenColors(START);
   reader.position(position);
   for (let i = 0; i < 3; i++) reader.read(draw(start), 320, 320, corners, truth(start));
-  const hand = start.map((c, s) => (s >= 48 ? 0 : c)); // fileiras 1 e 2 tapadas
+  const hand = start.map((c, s) => (s >= 48 ? 0 : c)); // ranks 1 and 2 covered
   const names = Array.from({ length: 16 }, (_, i) => 'abcdefgh'[i % 8] + (i < 8 ? 2 : 1));
   const probs = reader.read(draw(hand), 320, 320, corners, truth(hand), names);
   assert.equal(Math.max(...probs.slice(48 * 3)), 0);
@@ -102,6 +102,6 @@ test('calibração guardada vale ao retomar no meio da partida', () => {
   assert.ok(saved);
   const resumed = createColorReader({ saved: JSON.parse(JSON.stringify(saved)) });
   resumed.position({ ...position, history: ['e4'] });
-  // primeiro quadro já sai, sem calibrar de novo
+  // the first frame already comes out, without calibrating again
   assert.deepEqual(colorsOf(resumed.read(draw(start), 320, 320, corners, truth(start))), start);
 });

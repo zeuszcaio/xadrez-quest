@@ -46,7 +46,7 @@ test('salva a cada lance e retoma depois de recarregar', () => {
   });
 
   const again = open(storage);
-  // Vale antes de qualquer leitura: o Modelo precisa de uma posição confirmada para calibrar.
+  // Holds before any reading: the Model needs a confirmed position to calibrate.
   assert.deepEqual([again.chess.position.history, again.chess.position.status], [['e4', 'e5'], 'confirmed']);
   assert.equal(again.sent.at(-1).type, 'position');
   assert.equal(again.see(E5).status, 'confirmed');
@@ -101,7 +101,7 @@ test('nova partida com lances pede um segundo toque e substitui a salva', () => 
   const game = open(storage);
   game.see(START_FEN);
   game.see(E4);
-  const [x, y] = [1000, 460]; // botão "Nova partida"
+  const [x, y] = [1000, 460]; // "Nova partida" (new game) button
   game.chess.select(x, y);
   assert.deepEqual(game.chess.position.history, ['e4']);
   game.chess.select(x, y);
@@ -116,7 +116,7 @@ test('casas cobertas mantêm o último valor confirmado', () => {
   const covered = Object.fromEntries(['a1', 'b1', 'c1', 'd1', 'a2', 'b2', 'c2', 'd2'].map((s) => [s, [null, 0]]));
   assert.equal(game.see(START_FEN, 30, { override: covered }).status, 'confirmed');
   assert.deepEqual(game.see(E4, 30, { override: covered }).history, ['e4']);
-  // A casa de chegada coberta: não dá para saber, o lance espera.
+  // The destination square covered: no way to know, the move waits.
   const hidden = { e5: [null, 0] };
   assert.deepEqual(game.see(E5, 30, { override: hidden }).history, ['e4']);
   assert.deepEqual(game.see(E5).history, ['e4', 'e5']);

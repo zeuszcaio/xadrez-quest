@@ -6,7 +6,7 @@ import { boardView, CAMERA_PRIOR } from '../calibration.js';
 const board = { x: 0, y: 0, z: 0, angle: 0.5, size: 0.4 };
 const camera = { ...CAMERA_PRIOR, tx: 0, ty: 0, tz: 0, pitch: 0 };
 
-// Cabeça a `elevation` graus, do lado `azimuth` do tabuleiro, olhando para o centro.
+// Head at `elevation` degrees, on the `azimuth` side of the board, looking at the center.
 function pose(azimuth, elevation) {
   const a = azimuth * Math.PI / 180 + board.angle, e = elevation * Math.PI / 180;
   const p = [Math.sin(a) * Math.cos(e) * 0.6, Math.sin(e) * 0.6, Math.cos(a) * Math.cos(e) * 0.6];
@@ -18,7 +18,7 @@ test('boardView devolve o lado, a altura e a direção da altura na imagem', () 
   const view = boardView(board, pose(25, 50), camera, 1280, 960);
   assert.ok(Math.abs(view.azimuth - 25) < 0.01);
   assert.ok(Math.abs(view.elevation - 50) < 0.01);
-  for (const [, dy] of view.up) assert.ok(dy < 0); // para cima na imagem
+  for (const [, dy] of view.up) assert.ok(dy < 0); // up in the image
 });
 
 test('anota o problema no ângulo em relação à calibração das cores', () => {

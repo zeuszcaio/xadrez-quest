@@ -1,14 +1,14 @@
-// Junta várias BoardReading (um quadro cada) em uma posição confirmada,
-// aplica as correções manuais e acompanha vez, roque e en passant.
+// Joins several BoardReading (one frame each) into a confirmed position,
+// applies manual corrections and tracks turn, castling and en passant.
 import { PIECES, isWhite, squareIndex, squareName, toFen } from './board.js';
 import { findMove, illegalReason, validCastling, validEnPassant } from './rules.js';
 
 const DEFAULTS = {
-  window: 12,      // leituras consideradas
-  minReadings: 8,  // mínimo para confirmar qualquer coisa
-  agreement: 0.75, // fração do peso que a peça vencedora precisa ter
-  minP: 0.5,       // confiança média mínima da vencedora
-  maxGapMs: 3000,  // pausa maior que isto (tabuleiro fora da vista) descarta as leituras antigas
+  window: 12,      // readings considered
+  minReadings: 8,  // minimum to confirm anything
+  agreement: 0.75, // fraction of the weight the winning piece needs to have
+  minP: 0.5,       // minimum mean confidence of the winner
+  maxGapMs: 3000,  // a pause longer than this (board out of view) discards old readings
 };
 
 export class Tracker {
@@ -20,13 +20,13 @@ export class Tracker {
   reset() {
     this.readings = [];
     this.lastT = 0;
-    this.corrections = new Map(); // índice -> { piece, seen: Set das leituras corrigidas }
-    this.observed = null;         // último tabuleiro lido sem dúvidas (sem correções)
-    this.confirmed = null;        // último tabuleiro confirmado (com correções)
-    this.turn = null;             // "w" | "b" | null (desconhecida)
+    this.corrections = new Map(); // index -> { piece, seen: Set of the corrected readings }
+    this.observed = null;         // last board read without doubts (without corrections)
+    this.confirmed = null;        // last confirmed board (with corrections)
+    this.turn = null;             // "w" | "b" | null (unknown)
     this.castling = '-';
     this.enPassant = null;
-    this.history = [];            // posições confirmadas com a vez conhecida, a última é a base
+    this.history = [];            // confirmed positions with a known turn, the last is the base
   }
 
   get base() {
@@ -37,7 +37,7 @@ export class Tracker {
   push(reading) {
     if (!isReading(reading)) return false;
     if (this.readings.length) {
-      if (reading.t <= this.lastT) return false; // chegou fora de ordem
+      if (reading.t <= this.lastT) return false; // arrived out of order
       if (reading.t - this.lastT > this.options.maxGapMs) this.readings = [];
     }
     this.lastT = reading.t;
@@ -47,7 +47,7 @@ export class Tracker {
     return true;
   }
 
-  /** Correção manual de uma casa; `piece` null = casa vazia. */
+  /** Manual correction of a square; `piece` null = empty square. */
   setPiece(square, piece) {
     const i = squareIndex(square);
     if (i < 0 || (piece !== null && !PIECES.includes(piece))) return;
@@ -70,8 +70,8 @@ export class Tracker {
     this.enPassant = null;
   }
 
-  // Corrigir uma leitura não é um lance: o mesmo erro sai das posições já guardadas.
-  // Se, corrigido, o tabuleiro completa um lance, era o lance que estava mal lido.
+  // Correcting a reading is not a move: the same error is removed from the stored positions.
+  // If, once corrected, the board completes a move, the move was what had been misread.
   #rewrite(i, old, piece) {
     if (this.base && this.confirmed) {
       const board = [...this.confirmed];
@@ -87,7 +87,7 @@ export class Tracker {
     if (turn !== 'w' && turn !== 'b') return;
     if (turn !== this.turn) this.enPassant = null;
     this.turn = turn;
-    // Antes da primeira posição confirmada não há o que guardar; #follow guarda depois.
+    // Before the first confirmed position there is nothing to store; #follow stores it later.
     if (!this.confirmed) return;
     if (this.base && same(this.base.board, this.confirmed)) this.history.pop();
     this.#remember(this.confirmed);
@@ -105,7 +105,7 @@ export class Tracker {
     if (this.base) this.base.enPassant = square;
   }
 
-  /** Posição atual. `reason` diz, em português, por que não dá para analisar. */
+  /** Current position. `reason` says, in Portuguese, why it cannot be analyzed. */
   state() {
     let { board, unsure } = this.#vote();
     for (const [i, c] of this.corrections) {
@@ -115,8 +115,8 @@ export class Tracker {
     let reason = null;
     let problem = null; // "uncertain" | "invalid"
     if (this.readings.length < this.options.minReadings) {
-      // Voltando a ver o tabuleiro: se cada leitura confere com a última posição
-      // confirmada, ela continua valendo; a primeira diferente a põe em dúvida.
+      // Seeing the board again: if every reading matches the last confirmed
+      // position, it still holds; the first different one puts it in doubt.
       const differ = this.#differences(this.confirmed);
       if (this.confirmed && !differ.length) [board, unsure] = [[...this.confirmed], new Set()];
       else {
@@ -153,7 +153,7 @@ export class Tracker {
 
   #illegal(board) {
     if (this.turn) return illegalReason(this.#fen(board));
-    // Sem a vez, só é inválida a posição que não serve para nenhum dos dois lados.
+    // Without the turn, only a position that works for neither side is invalid.
     const white = illegalReason(toFen(board, 'w'));
     return white && illegalReason(toFen(board, 'b')) ? white : null;
   }
@@ -167,10 +167,10 @@ export class Tracker {
     if (this.history.length > 200) this.history.shift();
   }
 
-  // Quando o tabuleiro muda, procura o que explica a mudança a partir da última posição
-  // com a vez conhecida: o lance seguinte, a volta a uma posição anterior (lance
-  // desfeito) ou um lance do outro lado. Passos intermediários (peça na mão, capturada
-  // já retirada) deixam a vez desconhecida até o lance se completar.
+  // When the board changes, looks for what explains the change from the last position
+  // with a known turn: the next move, the return to an earlier position (move
+  // undone) or a move by the other side. Intermediate steps (piece in hand, captured piece
+  // already removed) leave the turn unknown until the move is complete.
   #follow(board) {
     if (!this.confirmed) {
       if (this.turn && !this.base) this.#remember(board);
@@ -193,7 +193,7 @@ export class Tracker {
       this.enPassant = null;
       return;
     }
-    // A vez era desconhecida: o lance revela também a da posição anterior.
+    // The turn was unknown: the move also reveals that of the previous position.
     if (!this.base) this.history.push({ ...previous, turn: move.turn === 'w' ? 'b' : 'w' });
     this.turn = move.turn;
     this.castling = validCastling(board, previous.castling);
@@ -201,7 +201,7 @@ export class Tracker {
     this.#remember(board);
   }
 
-  // Casas em que alguma leitura da janela discorda de `board`.
+  // Squares where some reading in the window disagrees with `board`.
   #differences(board) {
     if (!board) return [];
     const found = new Set();
@@ -237,7 +237,7 @@ export class Tracker {
     return { board, unsure };
   }
 
-  // Desfaz correções que ficaram velhas porque as peças se mexeram.
+  // Undoes corrections that became outdated because the pieces moved.
   #observe() {
     if (this.readings.length < this.options.minReadings) return;
     const { board, unsure } = this.#vote();
@@ -248,13 +248,13 @@ export class Tracker {
     const before = this.observed;
     this.observed = board;
     if (!before) return;
-    // Uma peça que o modelo não vê (lida como vazia e corrigida à mão) perde a correção
-    // quando "aparece" em outra casa sem ter saído de nenhuma que o modelo via.
+    // A piece the model does not see (read as empty and corrected by hand) loses the correction
+    // when it "appears" on another square without having left any the model could see.
     const changed = board.map((_, i) => i).filter((i) => board[i] !== before[i]);
     for (const i of changed) {
       const piece = board[i];
       if (!piece || changed.some((j) => before[j] === piece)) continue;
-      if (before[i] && isWhite(before[i]) === isWhite(piece)) continue; // só trocou de classe
+      if (before[i] && isWhite(before[i]) === isWhite(piece)) continue; // only changed class
       const ghosts = [...this.corrections].filter(([, c]) => c.piece === piece && c.seen.has(null));
       if (ghosts.length === 1) this.corrections.delete(ghosts[0][0]);
     }
