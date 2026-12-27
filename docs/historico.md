@@ -22,9 +22,28 @@ fase 1 também o modo avião, o vídeo em AR com a cabeça em movimento e a velo
 meta de reconhecimento de no máximo 1 casa errada por posição (20 posições ou mais, 2 luzes, fotos
 fora do treino); treino como fase própria; e a seta caindo na casa certa depois de levantar e voltar.
 
+## Versões
+
+Cada publicação no site tem um número, em ordem. Os endereços não mudaram. Uma publicação nova num
+mesmo endereço substitui a anterior.
+
+| Versão | Publicada em 26/12 | Endereço | O que trouxe |
+|---|---|---|---|
+| V1.0 | 11:24 | `/` | Teste de viabilidade (fase 1) |
+| V1.1 | 11:50 | `/` | Opção de resolução 1728×1728 no teste |
+| V1.2 | 12:31 | `/partida/` | Primeira partida jogável |
+| V1.3 | 12:55 | `/etapa1/` | Painéis baixos e arrastáveis, lado das brancas automático |
+| V1.4 | 13:39 | `/treinador/` | Calibração única, seta, histórico, leitura em movimento |
+| V1.5 | 14:36 | `/treinador-teste/` | Contorno corrigido (PR 16) |
+| V1.6 | 14:44 | `/treinador-teste/` | Respostas rápidas e "perdi a sequência" (PR 17) |
+| V1.7 | 16:51 | `/treinador-teste/` | Lado do jogador, bipes, FEN, motor a 1,5 s, mão como guia (PR 23) |
+| V1.8 | 18:31 | `/treinador-teste/` | Ângulo de visão no relatório e Salvar diagnóstico (PR 24) |
+| V1.9 | 19:35 | `/treinador-teste/` | Contorno visto de lado (PR 26) |
+| V1.10 | 19:47 | `/treinador-teste/` | Leitura de cor retreinada (PR 25) |
+
 ## Fase 1: viabilidade
 
-[PR 1](https://github.com/zeuszcaio/xadrez-quest/pull/1), no ar às 11:24.
+[PR 1](https://github.com/zeuszcaio/xadrez-quest/pull/1), no ar às 11:24 (V1.0; a V1.1, às 11:50, só acrescentou uma resolução).
 
 **No óculos (aprovada às 11:51):**
 
@@ -54,7 +73,7 @@ caiu para 0,11 casa por foto **nas fotos** ([PR 8](https://github.com/zeuszcaio/
 **Sem marcadores.** O tabuleiro passou a ser achado pelas próprias linhas
 ([PR 7](https://github.com/zeuszcaio/xadrez-quest/pull/7)): 9 de 9 **nas fotos**.
 
-A primeira partida jogável saiu às 12:32 em `/partida/`
+A primeira partida jogável saiu às 12:32 em `/partida/` (V1.2)
 ([PR 5](https://github.com/zeuszcaio/xadrez-quest/pull/5), com
 [6](https://github.com/zeuszcaio/xadrez-quest/pull/6), 7 e 8). Antes do teste, a indicação do lado
 das brancas (tocar na imagem) se mostrou confusa; a versão seguinte passou a descobrir o lado pelas
@@ -66,7 +85,7 @@ painéis na altura da mesa e histórico.
 
 ## Fase 3: tabuleiro fixo, seta e histórico
 
-- **Painéis** ([PR 9](https://github.com/zeuszcaio/xadrez-quest/pull/9), `/etapa1/`, 12:56): mais
+- **Painéis** ([PR 9](https://github.com/zeuszcaio/xadrez-quest/pull/9), `/etapa1/`, V1.3, 12:56): mais
   baixos, arrastáveis, com o lugar lembrado. Testado só no emulador.
 - **Calibração única** com âncora WebXR e pose da cabeça
   ([PR 10](https://github.com/zeuszcaio/xadrez-quest/pull/10)).
@@ -79,7 +98,7 @@ painéis na altura da mesa e histórico.
 
 A primeira junção leu menos que a versão já testada (54 de 56 lances): o app via mão onde não havia e
 confundiu um roque grande com um lance de torre. A publicação foi segurada até o conserto. A versão
-saiu às 13:40 em `/treinador/`.
+saiu às 13:40 em `/treinador/` (V1.4).
 
 **No óculos (`/treinador/`), três problemas:**
 
@@ -94,7 +113,7 @@ Depois do teste, um cenário com esse deslocamento entrou na bateria.
 ## Correções depois do teste
 
 [PR 16](https://github.com/zeuszcaio/xadrez-quest/pull/16) e
-[PR 17](https://github.com/zeuszcaio/xadrez-quest/pull/17), em `/treinador-teste/` desde 14:45.
+[PR 17](https://github.com/zeuszcaio/xadrez-quest/pull/17), em `/treinador-teste/`: V1.5 (14:36) e V1.6 (14:44).
 
 - **Contorno.** Causa provável (não confirmada no óculos): cantos marcados um pouco fora do plano do
   tabuleiro. Agora a imagem vale mais que a previsão pela pose, o toque é mostrado por uma bolinha e
@@ -114,7 +133,7 @@ há roque grande com a mão na frente.
 
 ## Itens novos: lado, bipes, motor e mão
 
-Pedidos das 16:17, publicados em `/treinador-teste/` às 16:51
+Pedidos das 16:17, publicados em `/treinador-teste/` às 16:51 (V1.7)
 ([PR 23](https://github.com/zeuszcaio/xadrez-quest/pull/23), com
 [18](https://github.com/zeuszcaio/xadrez-quest/pull/18),
 [19](https://github.com/zeuszcaio/xadrez-quest/pull/19),
@@ -170,12 +189,12 @@ casa errada por leitura na simulação) e nenhum nas fotos reais a 32°. Visto d
 fileira para a moldura do tabuleiro, e as casas eram lidas no lugar errado. É a causa mais provável
 do que se viu no óculos, **ainda não confirmada** lá.
 
-- [PR 24](https://github.com/zeuszcaio/xadrez-quest/pull/24), publicado às 18:31: ângulo de visão no
+- [PR 24](https://github.com/zeuszcaio/xadrez-quest/pull/24), publicado às 18:31 (V1.8): ângulo de visão no
   relatório e botão **Salvar diagnóstico** (recorte do tabuleiro, contorno e as 64 leituras; nada é
   enviado sozinho). Nenhum diagnóstico do óculos foi analisado ainda.
-- [PR 26](https://github.com/zeuszcaio/xadrez-quest/pull/26), publicado às 19:35: cada fileira de
+- [PR 26](https://github.com/zeuszcaio/xadrez-quest/pull/26), publicado às 19:35 (V1.9): cada fileira de
   fora precisa ter casas inequívocas, o que impede o contorno de escorregar para a moldura.
-- [PR 25](https://github.com/zeuszcaio/xadrez-quest/pull/25), publicado às 19:47: leitura de cor
+- [PR 25](https://github.com/zeuszcaio/xadrez-quest/pull/25), publicado às 19:47 (V1.10): leitura de cor
   retreinada para contorno torto, olhar mais baixo e peça branca pálida. A primeira tentativa foi
   barrada na revisão por piorar com branca pálida (42 de 56 lances, contra 51).
 
