@@ -1,5 +1,5 @@
-// Painel 1280×960 (4:3) desenhado num canvas: serve de página 2D e de textura no AR.
-// Só desenha e diz o que há sob um ponto; quem decide o que fazer é o index.js.
+// 1280×960 (4:3) panel drawn on a canvas: serves as a 2D page and as a texture in AR.
+// It only draws and says what is under a point; index.js decides what to do.
 import { PIECES, isWhite, squareIndex, squareName } from './board.js';
 import { drawPiece } from './pieces.js';
 import { sanPt, sentencePt } from './rules.js';
@@ -7,21 +7,21 @@ import { sanPt, sentencePt } from './rules.js';
 export const PANEL_WIDTH = 1280;
 export const PANEL_HEIGHT = 960;
 
-const SIZE = 108;                  // lado de uma casa, em pixels
+const SIZE = 108;                  // side of a square, in pixels
 const LEFT = 40;
 const TOP = 20;
-const SIDE = { x: 928, w: 328 };   // coluna da direita
+const SIDE = { x: 928, w: 328 };   // right column
 
-// 12 peças (4 colunas × 3 linhas)
+// 12 pieces (4 columns × 3 rows)
 const PALETTE = [5, 4, 3, 2, 1, 0, 11, 10, 9, 8, 7, 6].map((p, n) => (
   { piece: PIECES[p], x: SIDE.x + (n % 3) * 110, y: 564 + Math.floor(n / 3) * 76, w: 104, h: 72 }));
 
-/** Os botões visíveis: o mesmo conjunto serve para desenhar e para achar o que foi tocado. */
+/** The visible buttons: the same set is used to draw and to find what was tapped. */
 function buttons(view) {
   const { mode, position, selected } = view;
   const list = [];
   const add = (label, action, x, y, w, h, color) => list.push({ label, action, x, y, w, h, color });
-  // Na partida a linha escolhe o meu lado; no modo livre, a vez.
+  // In a game the row chooses my side; in free mode, the turn.
   const pick = (color, label, x) => (mode === 'game'
     ? add(label, { type: 'side', side: color }, x, 278, 160, 68, view.mySide === color ? '#2f6feb' : undefined)
     : add(label, { type: 'turn', turn: color }, x, 278, 160, 68, position.turn === color ? '#2f6feb' : undefined));
@@ -45,7 +45,7 @@ function buttons(view) {
   } else if (position.lost || position.choices?.length) {
     if (position.lost) add('Continuar daqui', { type: 'continue' }, SIDE.x, 506, SIDE.w, 56, '#2f6feb');
     const choices = position.choices ?? [];
-    // Sequências são compridas: uma por linha.
+    // Sequences are long: one per row.
     const wide = choices.some((c) => c.san.includes(' '));
     choices.slice(0, wide ? 5 : 10).forEach((choice, index) => add(choice.san.split(' ').map(sanPt).join(' '),
       { type: 'choice', index }, SIDE.x + (wide ? 0 : (index % 2) * 168),
@@ -61,13 +61,13 @@ function buttons(view) {
 
 const inside = (b, x, y) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h;
 
-/** Canto superior esquerdo de uma casa; `flipped` põe as pretas embaixo. */
+/** Top left corner of a square; `flipped` puts black at the bottom. */
 export function squareXY(index, flipped) {
   const i = flipped ? 63 - index : index;
   return [LEFT + (i % 8) * SIZE, TOP + Math.floor(i / 8) * SIZE];
 }
 
-/** O que há no ponto (x, y) do painel: uma casa, a ação de um botão, ou null. */
+/** What is at point (x, y) of the panel: a square, a button's action, or null. */
 export function hitTest(x, y, view) {
   const col = Math.floor((x - LEFT) / SIZE);
   const row = Math.floor((y - TOP) / SIZE);
@@ -139,7 +139,7 @@ export function drawPanel(ctx, view) {
   ctx.fillText(`FEN ${position.fen}`, LEFT, 950, PANEL_WIDTH - 2 * LEFT);
 }
 
-// Súmula em duas colunas, "11. Cf3 Cc6"; quando não cabe, ficam os lances mais recentes.
+// Score sheet in two columns, "11. Cf3 Cc6"; when it does not fit, the most recent moves stay.
 function drawHistory(ctx, history) {
   const pairs = [];
   for (let i = 0; i < history.length; i += 2) {
@@ -235,7 +235,7 @@ function wrap(ctx, text, x, y, width, lineHeight) {
   ctx.fillText(line, x, y);
 }
 
-/** Do ponto de vista de quem joga. */
+/** From the point of view of the player. */
 export function evaluation({ scoreCp, mate, fen }) {
   const [me, other] = isWhite(fen.split(' ')[1] === 'w' ? 'K' : 'k') ? ['brancas', 'pretas'] : ['pretas', 'brancas'];
   if (mate !== null) return `Mate em ${Math.abs(mate)} para as ${mate > 0 ? me : other}`;
